@@ -16,7 +16,7 @@ final class GuardModel: ObservableObject {
     private let center = DeviceActivityCenter()
     private let store = ManagedSettingsStore(named: GuardConstants.storeName)
 
-    enum CleanupReason { case stopped, revoked, missingRegistration, registrationFailed }
+    enum CleanupReason { case stopped, revoked, missingRegistration, registrationFailed, resumed }
     struct Cleanup {
         let configuration: GuardConfiguration
         let activityName: String?
@@ -38,14 +38,25 @@ final class GuardModel: ObservableObject {
 
     init() {
         loadConfiguration()
+        let hadPendingCleanup = pendingCleanup != nil
         refreshAuthorization()
+        // If authorization reconciliation didn't already handle it, finish the journal now.
+        if hadPendingCleanup, let cleanup = pendingCleanup, cleanup.reason == .resumed {
+            applyCleanup(cleanup)
+        }
     }
 
     private func loadConfiguration() {
         do {
             configuration = try ConfigurationStore.load()
             storageUnavailable = false
-            message = ""
+            if let journal = configuration.monitorCleanup {
+                pendingCleanup = Cleanup(configuration: configuration, activityName: journal.activityName, reason: .resumed)
+                message = GuardL10n.text("recovery.cleanup.pending")
+            } else {
+                pendingCleanup = nil
+                message = ""
+            }
         } catch {
             storageUnavailable = true
             message = GuardL10n.text("configuration.load.failed")
@@ -201,33 +212,36 @@ final class GuardModel: ObservableObject {
             applyCleanup(cleanup)
         } else if storageUnavailable {
             loadConfiguration()
+            // Recheck authorization before resuming a cleanup recovered from disk.
+            refreshAuthorization()
+            if let cleanup = pendingCleanup, cleanup.reason == .resumed { applyCleanup(cleanup) }
         }
         if !needsRecovery { refreshAuthorization() }
     }
 
     private func finishRegistration(next: GuardConfiguration, activityName: String?, reason: CleanupReason) {
-        var disabled = next
-        disabled.enabled = false
-        disabled.activityName = nil
+        let disabled = next.stagingCleanup(for: activityName)
         applyCleanup(Cleanup(configuration: disabled, activityName: activityName, reason: reason))
     }
 
     private func applyCleanup(_ cleanup: Cleanup) {
-        configuration = cleanup.configuration // Never present a failed cleanup as monitoring.
-        let saved: Bool
+        configuration = cleanup.configuration.stagingCleanup(for: cleanup.activityName)
+        pendingCleanup = cleanup // Block new starts until both phases succeed.
+        var stopAttempted = false
         do {
-            // Invalidate this generation on disk before allowing the extension to see the stop.
-            try ConfigurationStore.save(cleanup.configuration)
-            saved = true
+            configuration = try MonitorTransaction.cleanup(
+                lock: ConfigurationStore.monitorLockURL(),
+                configuration: configuration, activity: cleanup.activityName,
+                save: ConfigurationStore.saveWhileLocked,
+                clearShield: { self.store.clearAllSettings() },
+                stopAndCheck: { name in
+                    stopAttempted = true
+                    return self.stopRegistration(named: name)
+                })
         } catch {
-            saved = false
-        }
-        // Best effort even if saving failed. Never call stopMonitoring with an empty list.
-        if let name = cleanup.activityName { center.stopMonitoring([DeviceActivityName(name)]) }
-        store.clearAllSettings() // Only this app's named store.
-        guard saved else {
-            pendingCleanup = cleanup
-            message = GuardL10n.text("recovery.save.failed")
+            // The container lookup can fail before the transaction begins.
+            if !stopAttempted, let name = cleanup.activityName { _ = stopRegistration(named: name) }
+            message = GuardL10n.text("recovery.cleanup.pending")
             return
         }
         pendingCleanup = nil
@@ -236,6 +250,13 @@ final class GuardModel: ObservableObject {
         case .stopped: message = GuardL10n.text("monitor.stopped")
         case .missingRegistration: message = GuardL10n.text("monitor.registration.missing")
         case .registrationFailed: message = GuardL10n.text("monitor.registration.failed")
+        case .resumed: message = GuardL10n.text("recovery.cleanup.finished")
         }
+    }
+
+    private func stopRegistration(named name: String) -> Bool {
+        let activity = DeviceActivityName(name)
+        center.stopMonitoring([activity])
+        return !center.activities.contains(activity)
     }
 }

@@ -37,8 +37,9 @@
 "permission.restricted" = "Device restrictions or other Screen Time settings are preventing access. Check your device settings.";
 "permission.retry.guidance" = "Couldn't confirm access. Check Screen Time in Settings, then try again.";
 "permission.revoked.result" = "The previous schedule was stopped. Allow access, then choose what to limit again.";
+"recovery.cleanup.finished" = "Finished stopping the previous schedule. Check your settings before starting again.";
+"recovery.cleanup.pending" = "Couldn't confirm that monitoring stopped or that restrictions were removed. Tap Retry settings recovery.";
 "recovery.retry" = "Retry settings recovery";
-"recovery.save.failed" = "Couldn't save the updated settings or confirm that restrictions were removed. Tap Retry settings recovery.";
 "selection.choose" = "Choose what to limit";
 "selection.counts" = "Apps: %1$@; Categories: %2$@; Websites: %3$@";
 "selection.required" = "Your previous selection can't be used. Choose what to limit again.";
