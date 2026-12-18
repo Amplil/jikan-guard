@@ -32,8 +32,8 @@ struct GuardView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     if !model.authorized {
-                        Text("利用時間の制限をはじめる").font(.headline)
-                        Text("スクリーンタイムを許可し、対象と1日の上限を決めてから「この設定で開始」を押してください。選択と設定は端末内に保存します。")
+                        Text("ドパガキガードをはじめる").font(.headline)
+                        Text("スクリーンタイムを許可し、制限したいアプリと1日の上限を選びます。「この設定で開始」を押したあと、対象の合計利用時間が上限に達すると制限がかかります。選択と設定は端末内に保存します。")
                         if model.authorization == .denied {
                             Text("スクリーンタイムが許可されていません。必要ならiOSの設定で「スクリーンタイム」を開いて確認してください。")
                         } else if model.configuration.enabled {
