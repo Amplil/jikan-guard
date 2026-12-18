@@ -25,7 +25,7 @@ struct GuardConfiguration: Codable {
 
 enum ConfigurationError: LocalizedError {
     case sharedStorageUnavailable
-    var errorDescription: String? { "共有設定を開けません。App Groupと署名設定を確認してください。" }
+    var errorDescription: String? { GuardL10n.text("configuration.storage.unavailable") }
 }
 
 enum ConfigurationStore {

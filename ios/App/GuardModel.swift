@@ -48,7 +48,7 @@ final class GuardModel: ObservableObject {
             message = ""
         } catch {
             storageUnavailable = true
-            message = "共有設定を読み込めません。端末のロックを解除し、「設定の復旧を再試行」を押してください。"
+            message = GuardL10n.text("configuration.load.failed")
         }
     }
 
@@ -106,7 +106,7 @@ final class GuardModel: ObservableObject {
             try await AuthorizationCenter.shared.requestAuthorization(for: .individual)
             reconcileAuthorization(reauthorizedFromUnverifiedState: needsFreshSelection)
             if !authorized && !needsRecovery {
-                message = "許可を確認できませんでした。スクリーンタイムの設定を確認してください。"
+                message = GuardL10n.text("permission.not.confirmed")
             }
         } catch {
             reconcileAuthorization()
@@ -117,21 +117,21 @@ final class GuardModel: ObservableObject {
 
     private static func authorizationMessage(_ error: Error) -> String {
         guard let error = error as? FamilyControlsError else {
-            return "許可を確認できませんでした。スクリーンタイムの設定を確認して、もう一度お試しください。"
+            return GuardL10n.text("permission.retry.guidance")
         }
         switch error {
         case .authorizationCanceled:
-            return "設定を中断しました。使い始めるときに、もう一度許可できます。"
+            return GuardL10n.text("permission.canceled")
         case .authenticationMethodUnavailable:
-            return "この端末にパスコードを設定してから、もう一度許可してください。"
+            return GuardL10n.text("permission.passcode.needed")
         case .invalidAccountType:
-            return "設定アプリでApple Accountへのサインイン状態を確認してください。"
+            return GuardL10n.text("permission.account.check")
         case .restricted, .authorizationConflict:
-            return "端末の制限や、ほかのスクリーンタイム管理により許可できません。端末の設定を確認してください。"
+            return GuardL10n.text("permission.restricted")
         case .networkError:
-            return "通信を確認してから、もう一度許可してください。"
+            return GuardL10n.text("permission.network.error")
         default:
-            return "スクリーンタイムの許可を確認できませんでした。設定を確認して、もう一度お試しください。"
+            return GuardL10n.text("permission.generic.error")
         }
     }
 
@@ -144,7 +144,7 @@ final class GuardModel: ObservableObject {
             configuration = next
             message = ""
         } catch {
-            message = "上限を保存できませんでした。変更前の設定を使います。"
+            message = GuardL10n.text("configuration.limit.save.failed")
         }
     }
 
@@ -156,7 +156,7 @@ final class GuardModel: ObservableObject {
     func start() {
         refreshAuthorization()
         guard canStart else {
-            if message.isEmpty { message = "利用許可、対象、1〜1440分の上限を確認してください。" }
+            if message.isEmpty { message = GuardL10n.text("monitor.start.requirements") }
             return
         }
         let previous = configuration
@@ -177,14 +177,14 @@ final class GuardModel: ObservableObject {
             // The extension needs the current generation before registration can call it.
             try ConfigurationStore.save(next)
         } catch {
-            message = "設定を保存できなかったため、監視を開始していません。もう一度お試しください。"
+            message = GuardL10n.text("monitor.save.failed")
             return
         }
         do {
             try center.startMonitoring(activity, during: schedule,
                                        events: [DeviceActivityEvent.Name(GuardConstants.eventName): event])
             configuration = next
-            message = "OSに監視を登録しました。選んだ対象の合計利用時間を制限します。"
+            message = GuardL10n.text("monitor.registration.succeeded")
         } catch {
             finishRegistration(next: previous, activityName: activity.rawValue, reason: .registrationFailed)
         }
@@ -227,15 +227,15 @@ final class GuardModel: ObservableObject {
         store.clearAllSettings() // Only this app's named store.
         guard saved else {
             pendingCleanup = cleanup
-            message = "停止または復旧の設定を保存できませんでした。制限解除を確認できていません。「設定の復旧を再試行」を押してください。"
+            message = GuardL10n.text("recovery.save.failed")
             return
         }
         pendingCleanup = nil
         switch cleanup.reason {
-        case .revoked: message = "前の監視を停止しました。許可したあと、対象を選び直してください。"
-        case .stopped: message = "監視とこのアプリの制限を解除しました。"
-        case .missingRegistration: message = "前の監視が見つかりません。設定を確認し、必要なら開始し直してください。"
-        case .registrationFailed: message = "監視を開始できませんでした。設定を確認して、もう一度お試しください。"
+        case .revoked: message = GuardL10n.text("permission.revoked.result")
+        case .stopped: message = GuardL10n.text("monitor.stopped")
+        case .missingRegistration: message = GuardL10n.text("monitor.registration.missing")
+        case .registrationFailed: message = GuardL10n.text("monitor.registration.failed")
         }
     }
 }
