@@ -20,6 +20,10 @@ struct GuardView: View {
         Binding(get: { model.configuration.minutes }, set: { model.setMinutes($0) })
     }
 
+    private var limitText: String {
+        GuardL10n.numbers("limit.minutes", model.configuration.minutes)
+    }
+
     private var selection: Binding<FamilyActivitySelection> {
         Binding(get: { model.configuration.selection }, set: { model.setSelection($0) })
     }
@@ -28,65 +32,72 @@ struct GuardView: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("ドパガキに待ったを")
+                    Text("app.tagline")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     if !model.authorized {
-                        Text("ドパガキガードをはじめる").font(.headline)
-                        Text("スクリーンタイムを許可し、制限したいアプリと1日の上限を選びます。「この設定で開始」を押したあと、対象の合計利用時間が上限に達すると制限がかかります。選択と設定は端末内に保存します。")
+                        Text("onboarding.heading")
+                            .font(.headline)
+                            .accessibilityAddTraits(.isHeader)
+                        Text("onboarding.instructions")
                         if model.authorization == .denied {
-                            Text("スクリーンタイムが許可されていません。必要ならiOSの設定で「スクリーンタイム」を開いて確認してください。")
+                            Text("permission.denied.guidance")
                         } else if model.configuration.enabled {
-                            Text("前の監視状態を確認するには、スクリーンタイムへのアクセスを確認してください。")
+                            Text("permission.previous.guidance")
                         }
-                        Button(model.isRequestingAuthorization ? "許可を確認中…" : "スクリーンタイムを許可する") {
+                        Button(model.isRequestingAuthorization ? GuardL10n.text("permission.requesting") : GuardL10n.text("permission.request")) {
                             Task { await model.authorize() }
                         }
                         .disabled(model.isRequestingAuthorization || model.needsRecovery)
                     } else {
-                        Text("スクリーンタイム：許可済み")
-                        Text("選んだアプリ・カテゴリ・Webサイトに、1日共通の利用上限を設定します。動画の再生時間だけを計測する機能ではありません。")
+                        Text("permission.approved")
+                        Text("permission.approved.guidance")
                     }
                 }
-                Section("共通の1日上限") {
-                    Stepper("\(model.configuration.minutes) 分", value: minutes, in: 1...1440)
+                Section("limit.section") {
+                    Stepper(limitText, value: minutes, in: 1...1440)
+                        .accessibilityLabel(GuardL10n.text("limit.accessibility.label"))
+                        .accessibilityValue(limitText)
                         .disabled(!model.canEditMinutes)
-                    Button("対象を選ぶ") { showPicker = true }
+                    Button("selection.choose") { showPicker = true }
                         .disabled(!model.canChoose)
                     if model.configuration.requiresReselection == true && !model.configuration.hasSelection {
-                        Text("前の選択は使えません。対象を選び直してください。").font(.footnote)
+                        Text("selection.required").font(.footnote)
                     }
                     if model.authorized {
-                        Text("アプリ \(model.configuration.selection.applicationTokens.count)・カテゴリ \(model.configuration.selection.categoryTokens.count)・Webサイト \(model.configuration.selection.webDomainTokens.count)")
+                        Text(GuardL10n.numbers("selection.counts",
+                                                  model.configuration.selection.applicationTokens.count,
+                                                  model.configuration.selection.categoryTokens.count,
+                                                  model.configuration.selection.webDomainTokens.count))
                             .font(.footnote)
                     }
                 }
                 Section {
                     if model.isRegistered {
-                        Text("監視登録済み（実際の制限はOSが適用）")
+                        Text("monitor.registered")
                     }
                     if model.needsRecovery {
-                        Button("設定の復旧を再試行") { model.retryRecovery() }
+                        Button("recovery.retry") { model.retryRecovery() }
                     } else if model.canStop {
-                        Button("停止して制限を解除", role: .destructive) { confirmStop = true }
+                        Button("monitor.stop", role: .destructive) { confirmStop = true }
                     } else {
-                        Button("この設定で開始") { model.start() }
+                        Button("monitor.start") { model.start() }
                             .disabled(!model.canStart)
                     }
-                    Text("端末の現地時刻の0時を起点とする毎日の枠を登録します。切り替えの実行時刻はOSに依存します。初回開始や再設定前の利用時間は含みません。停止・再開すると当日の計測も再開始します。")
+                    Text("monitor.schedule")
                         .font(.footnote)
                 }
-                if !model.message.isEmpty { Section("状態") { Text(model.message) } }
-                Section("試作版の制約") {
-                    Text("本人の許可を使うため、停止や許可の取り消しを防ぐものではありません。残り時間のリアルタイム表示、Chromeとの同期、動画再生判定は未対応です。")
+                if !model.message.isEmpty { Section("status.section") { Text(model.message) } }
+                Section("limitations.section") {
+                    Text("limitations.body")
                 }
             }
             .tint(Color(red: 0.365, green: 0.263, blue: 0.741))
             .navigationTitle(displayName)
             .navigationBarTitleDisplayMode(.inline)
             .familyActivityPicker(isPresented: $showPicker, selection: selection)
-            .confirmationDialog("監視と制限を解除しますか？ 再開時は計測がやり直しになります。", isPresented: $confirmStop, titleVisibility: .visible) {
-                Button("停止して解除", role: .destructive) { model.stop() }
+            .confirmationDialog("monitor.stop.confirmation", isPresented: $confirmStop, titleVisibility: .visible) {
+                Button("monitor.stop.confirm", role: .destructive) { model.stop() }
             }
             .onChange(of: scenePhase) { phase in if phase == .active { model.refreshAuthorization() } }
             .onChange(of: model.canChoose) { allowed in if !allowed { showPicker = false } }

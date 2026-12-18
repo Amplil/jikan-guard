@@ -1,5 +1,7 @@
 name: JikanGuard
 options:
+  developmentLanguage: ja
+  useBaseInternationalization: false
   deploymentTarget:
     iOS: '16.0'
 settings:
