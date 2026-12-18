@@ -46,3 +46,12 @@ Gradle Wrapperのjarは同梱していません。必要なら公式Gradle 8.9�
 - https://developer.android.com/reference/android/app/job/JobInfo.Builder
 - https://developer.android.com/guide/topics/large-screens/multi-window-mode-and-multi-resume
 - https://developer.android.com/build/releases/agp-8-7-0-release-notes
+
+
+## 使用状況データの初回設定・アクセス拒否の確認
+1. Google Play経由のクリーンインストールで初回起動する。許可するまでは「利用時間の計測をはじめる」と手順が出て、目安や対象は保存できることを確認する。
+2. 「Androidの使用状況設定を開く」で本アプリを選び、許可して戻る。案内が消え、選択状態に応じて集計されることを確認する。
+3. 許可を撤回して戻ると再び設定手順が出る。Androidが拒否画面を表示する端末では、ダイアログを閉じてアプリへ戻り、「アクセスを拒否されました」と出るときからアプリ情報・公式ヘルプを開けることを確認する。
+4. 未確認の配布元、管理対象端末、設定項目がない端末では保護を強制解除しない。同じAPKのサイドロードで起きる警告とPlay版の挙動は別に記録する。
+
+OSの制限をアプリが変更する処理はありません。Google公式案内: https://support.google.com/android/answer/12623953?hl=ja
