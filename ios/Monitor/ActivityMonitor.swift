@@ -3,30 +3,34 @@ import ManagedSettings
 
 final class ActivityMonitor: DeviceActivityMonitor {
     private let store = ManagedSettingsStore(named: GuardConstants.storeName)
-    private func activeConfiguration(for activity: DeviceActivityName) -> GuardConfiguration? {
-        guard let configuration = try? ConfigurationStore.load(),
-              configuration.enabled,
-              configuration.activityName == activity.rawValue else { return nil }
-        return configuration
+
+    private func withCurrentActivity(_ activity: DeviceActivityName, apply: (GuardConfiguration) -> Void) {
+        // A callback can be delivered late. Validate and mutate under the same
+        // App Group lock as invalidation; a pre-stop snapshot is not sufficient.
+        try? MonitorTransaction.callback(
+            lock: ConfigurationStore.monitorLockURL(),
+            activity: activity.rawValue, load: ConfigurationStore.load, apply: apply)
     }
+
     override func intervalDidStart(for activity: DeviceActivityName) {
         super.intervalDidStart(for: activity)
-        guard activeConfiguration(for: activity) != nil else { return }
-        store.clearAllSettings()
+        withCurrentActivity(activity) { _ in store.clearAllSettings() }
     }
+
     override func eventDidReachThreshold(_ event: DeviceActivityEvent.Name, activity: DeviceActivityName) {
         super.eventDidReachThreshold(event, activity: activity)
-        guard event.rawValue == GuardConstants.eventName,
-              let configuration = activeConfiguration(for: activity) else { return }
-        let selection = configuration.selection
-        store.shield.applications = selection.applicationTokens.isEmpty ? nil : selection.applicationTokens
-        store.shield.webDomains = selection.webDomainTokens.isEmpty ? nil : selection.webDomainTokens
-        store.shield.applicationCategories = selection.categoryTokens.isEmpty ? nil : .specific(selection.categoryTokens, except: [])
-        store.shield.webDomainCategories = selection.categoryTokens.isEmpty ? nil : .specific(selection.categoryTokens, except: [])
+        guard event.rawValue == GuardConstants.eventName else { return }
+        withCurrentActivity(activity) { configuration in
+            let selection = configuration.selection
+            store.shield.applications = selection.applicationTokens.isEmpty ? nil : selection.applicationTokens
+            store.shield.webDomains = selection.webDomainTokens.isEmpty ? nil : selection.webDomainTokens
+            store.shield.applicationCategories = selection.categoryTokens.isEmpty ? nil : .specific(selection.categoryTokens, except: [])
+            store.shield.webDomainCategories = selection.categoryTokens.isEmpty ? nil : .specific(selection.categoryTokens, except: [])
+        }
     }
+
     override func intervalDidEnd(for activity: DeviceActivityName) {
         super.intervalDidEnd(for: activity)
-        guard activeConfiguration(for: activity) != nil else { return }
-        store.clearAllSettings()
+        withCurrentActivity(activity) { _ in store.clearAllSettings() }
     }
 }

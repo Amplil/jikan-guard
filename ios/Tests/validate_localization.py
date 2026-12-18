@@ -36,7 +36,7 @@ class LocalizationChecks(unittest.TestCase):
         used = set(re.findall(r'"([a-z]+(?:\.[a-z]+)+)"', source))
         for lang, table in self.tables.items():
             self.assertEqual(set(table), used, lang)
-        self.assertEqual(len(used), 44)
+        self.assertEqual(len(used), 45)
 
     def test_no_unlocalized_japanese_copy_except_fallback_brand(self):
         for path in SOURCES:
@@ -64,7 +64,7 @@ class LocalizationChecks(unittest.TestCase):
         self.assertEqual(self.tables["ja"]["onboarding.heading"], "ドパガキガードをはじめる")
         for table in self.tables.values():
             self.assertIn(table["monitor.start"], table["onboarding.instructions"])
-            self.assertIn(table["recovery.retry"], table["recovery.save.failed"])
+            self.assertIn(table["recovery.retry"], table["recovery.cleanup.pending"])
 
 
 if __name__ == "__main__":

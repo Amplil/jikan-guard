@@ -11,13 +11,14 @@ enum GuardConstants {
     }
 }
 
-struct GuardConfiguration: Codable {
+struct GuardConfiguration: Codable, MonitorState {
     var selection = FamilyActivitySelection()
     var minutes = 30
     var activityName: String? = nil
     var enabled = false
     // Older configuration files omit this key; nil is the backward-compatible default.
     var requiresReselection: Bool? = nil
+    var monitorCleanup: MonitorCleanupJournal? = nil
     var hasSelection: Bool {
         !selection.applicationTokens.isEmpty || !selection.categoryTokens.isEmpty || !selection.webDomainTokens.isEmpty
     }
@@ -30,19 +31,29 @@ enum ConfigurationError: LocalizedError {
 
 enum ConfigurationStore {
     private static let fileName = "guard-configuration.json"
-    private static func url() throws -> URL {
+    private static func containerURL() throws -> URL {
         guard !GuardConstants.appGroup.isEmpty,
               let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: GuardConstants.appGroup) else {
             throw ConfigurationError.sharedStorageUnavailable
         }
-        return container.appendingPathComponent(fileName)
+        return container
     }
     static func load() throws -> GuardConfiguration {
-        let path = try url()
+        let path = try containerURL().appendingPathComponent(fileName)
         guard FileManager.default.fileExists(atPath: path.path) else { return GuardConfiguration() }
         return try JSONDecoder().decode(GuardConfiguration.self, from: Data(contentsOf: path))
     }
+    static func monitorLockURL() throws -> URL {
+        try containerURL().appendingPathComponent("guard-monitor.lock")
+    }
+
     static func save(_ configuration: GuardConfiguration) throws {
-        try JSONEncoder().encode(configuration).write(to: url(), options: .atomic)
+        try MonitorLock.withLock(at: monitorLockURL()) { try saveWhileLocked(configuration) }
+    }
+
+    // Use only within MonitorLock or MonitorTransaction. Do not lock recursively.
+    static func saveWhileLocked(_ configuration: GuardConfiguration) throws {
+        let path = try containerURL().appendingPathComponent(fileName)
+        try JSONEncoder().encode(configuration).write(to: path, options: .atomic)
     }
 }

@@ -37,8 +37,9 @@
 "permission.restricted" = "端末の制限や、ほかのスクリーンタイム管理により許可できません。端末の設定を確認してください。";
 "permission.retry.guidance" = "許可を確認できませんでした。スクリーンタイムの設定を確認して、もう一度お試しください。";
 "permission.revoked.result" = "前の監視を停止しました。許可したあと、対象を選び直してください。";
+"recovery.cleanup.finished" = "前回の監視を停止する処理を完了しました。設定を確認してから開始できます。";
+"recovery.cleanup.pending" = "監視の停止または制限解除を確認できていません。「設定の復旧を再試行」を押してください。";
 "recovery.retry" = "設定の復旧を再試行";
-"recovery.save.failed" = "停止または復旧の設定を保存できませんでした。制限解除を確認できていません。「設定の復旧を再試行」を押してください。";
 "selection.choose" = "対象を選ぶ";
 "selection.counts" = "アプリ %1$@・カテゴリ %2$@・Webサイト %3$@";
 "selection.required" = "前の選択は使えません。対象を選び直してください。";

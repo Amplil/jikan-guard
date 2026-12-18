@@ -20,8 +20,11 @@ class SourceChecks(unittest.TestCase):
         self.assertLess(text.index('ConfigurationStore.save(next)'), text.index('center.startMonitoring'))
     def test_old_callback_guard(self):
         text = (ROOT/'Monitor/ActivityMonitor.swift').read_text()
-        self.assertIn('configuration.activityName == activity.rawValue', text)
-        self.assertIn('configuration.enabled', text)
+        self.assertIn('MonitorTransaction.callback(', text)
+        self.assertIn('activity: activity.rawValue', text)
+        gate = (ROOT/'Shared/MonitorTransaction.swift').read_text()
+        self.assertIn('monitorCleanup == nil && enabled && activityName == name', gate)
+        self.assertLess(gate.index('guard current.allowsCallback'), gate.index('apply(current)'))
     def test_matching_capabilities(self):
         text = (ROOT/'project.yml').read_text()
         self.assertEqual(text.count('com.apple.developer.family-controls: true'), 2)
