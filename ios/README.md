@@ -56,3 +56,12 @@ Cross-process callbacks and stopping may race despite generation checks and atom
 - [DeviceActivityMonitor](https://developer.apple.com/documentation/deviceactivity/deviceactivitymonitor)
 - [Shield category policy](https://developer.apple.com/documentation/managedsettings/shieldsettings/activitycategorypolicy)
 - [Family Controls entitlement](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.family-controls)
+
+## Permission setup and recovery checks
+
+The first launch guides the person through Screen Time consent, target selection, and explicit start. The daily limit can be saved without authorization (unless a previous registration is unresolved). A cold launch reporting "not determined" does not erase persisted selections. Once lost permission is observed, or the person reauthorizes previously saved selections from an unverified state, the app retires the previous registration before asking for a fresh selection. Normal stop retains selections and the daily limit.
+
+- Run \`sh Tests/test_permission_recovery.sh\` for the standalone Swift policy assertions and \`python3 Tests/validate_source.py\` for source/configuration checks. No fake authorization or permission-bypass path is included in the application or extension.
+- In XcodeGen/Xcode, select \`JikanGuard\` and an iPhone Simulator. Check the first-run guide, editable limit, checked/disabled controls, absence of a generic launch error, and initial layout/icon. If the system presents an authorization error on Simulator, check that the app remains usable and shows a next step; do not count it as a device authorization result.
+- On a provisioned iPhone, test **deny/cancel → return to setup → approve → select → 1-minute shield → stop → enable again → revoke in Settings while registered → return → reapprove → reselect → start**. Check that an unrelated app is unaffected, the original registration never reappears, and the duration survives. Include a fresh process launch with saved settings, ordinary stop retaining selections, day-boundary release, and stop close to a threshold callback. Scope: this app's named store only, not other Screen Time controls.
+- Exercise failed App Group load/save and failed monitoring registration on controlled device builds. The UI must not say registered or claim cleanup succeeded when the safe state could not be saved; retry restores a known state before allowing a new start. Simulator cannot verify real authorization, the extension's callbacks, enforcement, or distribution signing.
