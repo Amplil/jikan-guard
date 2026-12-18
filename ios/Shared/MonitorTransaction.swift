@@ -58,7 +58,46 @@ extension MonitorState {
 }
 
 enum MonitorTransaction {
-    enum Failure: Error { case oldRegistrationStillPresent }
+    enum Failure: Error { case invalidStart, oldRegistrationStillPresent }
+
+    // Independent of the settings JSON. Removing an existing permit does not
+    // require writing a new copy of the settings, and missing means inactive.
+    // This is our generation check, not Apple's Family Controls authorization.
+    private static func permitURL(for lock: URL) -> URL {
+        lock.deletingLastPathComponent().appendingPathComponent("guard-monitor.permit")
+    }
+
+    // Access the permit only using the existing cross-process lock.
+    private static func hasPermit(lock: URL, activity: String) throws -> Bool {
+        do {
+            return try Data(contentsOf: permitURL(for: lock)) == Data(activity.utf8)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+            return false
+        }
+    }
+
+    private static func removePermit(lock: URL) throws {
+        let path = permitURL(for: lock).path
+        guard unlink(path) == 0 else {
+            let code = errno
+            if code == ENOENT { return }
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(code))
+        }
+    }
+
+    static func prepareStart<State: MonitorState>(
+        lock: URL, configuration: State, activity: String, save: (State) throws -> Void
+    ) throws {
+        guard configuration.allowsCallback(for: activity) else { throw Failure.invalidStart }
+        try MonitorLock.withLock(at: lock) {
+            try save(configuration)
+            try Data(activity.utf8).write(to: permitURL(for: lock), options: .atomic)
+        }
+    }
+
+    static func permitsActivity(lock: URL, activity: String) throws -> Bool {
+        try MonitorLock.withLock(at: lock) { try hasPermit(lock: lock, activity: activity) }
+    }
 
     // Use the same lock for callbacks, staged invalidation and shield mutations.
     static func callback<State: MonitorState>(
@@ -66,13 +105,15 @@ enum MonitorTransaction {
     ) throws {
         try MonitorLock.withLock(at: lock) {
             let current = try load()
-            guard current.allowsCallback(for: activity) else { return }
+            guard current.allowsCallback(for: activity),
+                  try hasPermit(lock: lock, activity: activity) else { return }
             apply(current)
         }
     }
 
-    // Persist cleanup intent before stopping OS work so a relaunch can finish it.
-    // A failed write still permits a best-effort clear while holding the lock.
+    // Invalidate callbacks before clearing the shield. If the JSON write fails
+    // after permit removal, the old JSON cannot authorize a deferred callback.
+    // If removal fails instead, a successfully staged journal still blocks it.
     static func cleanup<State: MonitorState>(
         lock: URL,
         configuration: State,
@@ -84,8 +125,22 @@ enum MonitorTransaction {
         let staged = configuration.stagingCleanup(for: activity)
         do {
             try MonitorLock.withLock(at: lock) {
-                defer { clearShield() }
-                try save(staged)
+                let permitRemoved: Bool
+                do {
+                    try removePermit(lock: lock)
+                    permitRemoved = true
+                } catch {
+                    permitRemoved = false
+                }
+
+                do {
+                    try save(staged)
+                } catch {
+                    // Never clear and then admit old callbacks if neither guard changed.
+                    if permitRemoved { clearShield() }
+                    throw error
+                }
+                clearShield()
             }
         } catch {
             // Never wait on DeviceActivity while holding the callback's lock.

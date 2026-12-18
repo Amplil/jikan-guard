@@ -17,7 +17,7 @@ class SourceChecks(unittest.TestCase):
     def test_no_empty_monitoring(self):
         text = (ROOT/'App/GuardModel.swift').read_text()
         self.assertLess(text.index('configuration.hasSelection'), text.index('center.startMonitoring'))
-        self.assertLess(text.index('ConfigurationStore.save(next)'), text.index('center.startMonitoring'))
+        self.assertLess(text.index('MonitorTransaction.prepareStart('), text.index('center.startMonitoring'))
     def test_old_callback_guard(self):
         text = (ROOT/'Monitor/ActivityMonitor.swift').read_text()
         self.assertIn('MonitorTransaction.callback(', text)
@@ -25,6 +25,7 @@ class SourceChecks(unittest.TestCase):
         gate = (ROOT/'Shared/MonitorTransaction.swift').read_text()
         self.assertIn('monitorCleanup == nil && enabled && activityName == name', gate)
         self.assertLess(gate.index('guard current.allowsCallback'), gate.index('apply(current)'))
+        self.assertLess(gate.index('try hasPermit(lock: lock, activity: activity) else'), gate.index('apply(current)'))
     def test_matching_capabilities(self):
         text = (ROOT/'project.yml').read_text()
         self.assertEqual(text.count('com.apple.developer.family-controls: true'), 2)

@@ -99,12 +99,27 @@ final class GuardModel: ObservableObject {
             next.selection = FamilyActivitySelection()
             next.requiresReselection = true
             finishRegistration(next: next, activityName: configuration.activityName, reason: .revoked)
-        } else if authorized, configuration.enabled,
-                  !center.activities.contains(where: { $0.rawValue == configuration.activityName }) {
-            finishRegistration(next: configuration, activityName: configuration.activityName,
-                               reason: .missingRegistration)
+        } else if configuration.enabled {
+            recheckMonitorRegistration()
         } else if authorized, previous != .approved {
             message = ""
+        }
+    }
+
+    private func recheckMonitorRegistration() {
+        let name = configuration.activityName
+        do {
+            let permitIsCurrent = try name.map {
+                try MonitorTransaction.permitsActivity(lock: ConfigurationStore.monitorLockURL(), activity: $0)
+            } ?? false
+            // Missing permit includes an interrupted stop or a registration from
+            // a pre-permit build. Retire it; don't silently authorize it anew.
+            if !permitIsCurrent || (authorized && !center.activities.contains(where: { $0.rawValue == name })) {
+                finishRegistration(next: configuration, activityName: name, reason: .missingRegistration)
+            }
+        } catch {
+            storageUnavailable = true
+            message = GuardL10n.text("configuration.load.failed")
         }
     }
 
@@ -185,10 +200,13 @@ final class GuardModel: ObservableObject {
                                         webDomains: next.selection.webDomainTokens,
                                         threshold: DateComponents(minute: next.minutes))
         do {
-            // The extension needs the current generation before registration can call it.
-            try ConfigurationStore.save(next)
+            // Persist both the configuration and permit before iOS can invoke the extension.
+            try MonitorTransaction.prepareStart(
+                lock: ConfigurationStore.monitorLockURL(), configuration: next,
+                activity: activity.rawValue, save: ConfigurationStore.saveWhileLocked)
         } catch {
-            message = GuardL10n.text("monitor.save.failed")
+            finishRegistration(next: previous, activityName: activity.rawValue, reason: .registrationFailed)
+            if !needsRecovery { message = GuardL10n.text("monitor.save.failed") }
             return
         }
         do {

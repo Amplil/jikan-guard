@@ -36,6 +36,13 @@ struct Disk {
             try! write("shield", value)
         }
     }
+    func arm(_ state: Fixture = Fixture()) throws {
+        try MonitorTransaction.prepareStart(lock: lock, configuration: state,
+                                            activity: state.activityName!, save: save)
+    }
+    func hasPermit(_ activity: String) throws -> Bool {
+        try MonitorTransaction.permitsActivity(lock: lock, activity: activity)
+    }
     func clean(_ state: Fixture, _ name: String?, save: ((Fixture) throws -> Void)? = nil,
                stop: ((String) -> Bool)? = nil) throws -> Fixture {
         try MonitorTransaction.cleanup(lock: lock, configuration: state, activity: name,
@@ -58,6 +65,10 @@ struct Tests {
                 Thread.sleep(forTimeInterval: 0.035)
                 try! d.write("shield", "A")
             }
+        case "dies-after-permit-removal":
+            _ = try d.clean(d.load(), "A", save: { _ in
+                _exit(41) // Old settings remain readable after the independent permit is gone.
+            })
         case "dies-after-journal":
             _ = try d.clean(d.load(), "A", save: { value in
                 try d.save(value)
@@ -95,7 +106,7 @@ struct Tests {
         if oldSnapshot.enabled && oldSnapshot.activityName == "A" { try d.write("shield", "A") }
         try expect(d.read("shield") == "A", "original ordering reproduces re-shield after stop")
 
-        try d.save(Fixture()); try d.write("shield", "off")
+        try d.arm(); try d.write("shield", "off")
         let child = try launch("holds", disk: d)
         defer { if child.isRunning { child.terminate(); child.waitUntilExit() } }
         let deadline = Date().addingTimeInterval(8)
@@ -124,13 +135,13 @@ struct Tests {
 
         var restarted = Fixture()
         restarted.activityName = "B"
-        try d.save(restarted)
+        try d.arm(restarted)
         try d.callback("B", value: "B")
         try d.callback("A", value: "off")
         try expect(d.read("shield") == "B", "old interval-end cannot clear new generation's shield")
 
         for (mode, status) in [("dies-after-journal", 42), ("dies-after-stop", 43)] {
-            try d.save(Fixture()); try d.write("shield", "A")
+            try d.arm(); try d.write("shield", "A")
             let p = try launch(mode, disk: d); p.waitUntilExit()
             let recovered = try d.load()
             expect(p.terminationStatus == status && recovered.monitorCleanup?.activityName == "A" && !recovered.enabled,
@@ -140,7 +151,7 @@ struct Tests {
                        "relaunch finishes the same stop: \(mode)")
         }
 
-        try d.save(Fixture())
+        try d.arm()
         do {
             _ = try d.clean(d.load(), "A", stop: { _ in false })
             preconditionFailure("should not report success")
@@ -149,7 +160,7 @@ struct Tests {
         }
 
         for failOnStage in [true, false] {
-            try d.save(Fixture())
+            try d.arm()
             var attempts = 0
             do {
                 _ = try d.clean(d.load(), "A", save: { value in
@@ -165,6 +176,71 @@ struct Tests {
             }
         }
 
+        try d.arm()
+        try d.write("shield", "A")
+        do {
+            _ = try d.clean(d.load(), "A", save: { _ in throw FixtureError.write }, stop: { name in
+                // This was the reported bug: old JSON remains active as the late callback runs.
+                try! d.callback(name, value: "A")
+                return true
+            })
+            preconditionFailure("first write failure returned success")
+        } catch FixtureError.write {
+            let old = try d.load()
+            try expect(old.allowsCallback(for: "A") && !d.hasPermit("A") && d.read("shield") == "off",
+                       "failed initial write leaves old JSON but late callback cannot re-shield")
+            try d.callback("A", value: "A")
+            try expect(d.read("shield") == "off", "a late callback after the failed stop also has no permit")
+            let recovered = try d.clean(old, old.activityName)
+            try expect(!recovered.enabled && recovered.monitorCleanup == nil && d.read("stopped") == "A",
+                       "explicit retry retires the old registration and resolves cleanup")
+        }
+
+        try d.arm()
+        try d.write("shield", "A")
+        let crash = try launch("dies-after-permit-removal", disk: d)
+        crash.waitUntilExit()
+        let stale = try d.load()
+        try expect(crash.terminationStatus == 41 && stale.allowsCallback(for: "A") && !d.hasPermit("A"),
+                   "permit revocation survives process exit before any settings update")
+        try d.callback("A", value: "late")
+        try expect(d.read("shield") == "A", "a callback may not change the shield while stop is incomplete")
+        let resumed = try d.clean(stale, stale.activityName)
+        try expect(!resumed.enabled && d.read("shield") == "off", "relaunch can use the old JSON name to finish the stop")
+
+        let brokenPermit = d.file("guard-monitor.permit")
+        try FileManager.default.createDirectory(at: brokenPermit, withIntermediateDirectories: false)
+        try d.save(Fixture())
+        try d.write("shield", "unchanged")
+        do {
+            _ = try d.clean(d.load(), "A", save: { _ in throw FixtureError.write })
+            preconditionFailure("both durable guards failed")
+        } catch FixtureError.write {
+            try expect(d.read("stopped") == "A" && d.load().enabled && d.read("shield") == "unchanged",
+                       "dual failure attempts only a named stop and does not clear while unconfirmed")
+        }
+        let fallback = try d.clean(d.load(), "A")
+        expect(!fallback.enabled, "when permit removal fails, a persisted journal still allows safe cleanup")
+        do {
+            try d.arm(restarted)
+            preconditionFailure("could not write permit, but start returned success")
+        } catch {
+            try expect(d.load().activityName == "B", "failed permit issuance rejects start even after the new settings were written")
+        }
+        do {
+            try d.callback("B", value: "unexpected")
+        } catch {
+            // A missing or unreadable permit must never authorize application of a shield.
+        }
+        try expect(d.read("shield") == "off", "unreadable permit does not allow a new shield")
+        try FileManager.default.removeItem(at: brokenPermit)
+
+        try d.arm(restarted)
+        try d.callback("B", value: "B")
+        try d.callback("A", value: "old")
+        try expect(d.hasPermit("B") && !d.hasPermit("A") && d.read("shield") == "B",
+                   "manual restart creates only the new generation's permit")
+
         var locallyRevoked = Fixture()
         locallyRevoked.selection = []
         let revoked = try d.clean(locallyRevoked, "A")
@@ -177,5 +253,8 @@ struct Tests {
         let oldJSON = Data(#"{"enabled":true,"activityName":"A","selection":["retained"],"limit":30}"#.utf8)
         let legacy = try JSONDecoder().decode(Fixture.self, from: oldJSON)
         expect(legacy.monitorCleanup == nil && legacy.allowsCallback(for: "A"), "pre-journal settings still decode")
+        try d.save(legacy)
+        try d.callback("A", value: "legacy")
+        try expect(d.read("shield") == "off", "active settings without a matching permit fail closed")
     }
 }
