@@ -16,7 +16,7 @@ This is NOT the Chrome extension ported verbatim: Screen Time activity is not pe
 
 ## Build on a Mac (not performed here)
 
-1. Use Xcode with an iOS 16+ SDK. This source was prepared on Linux without Swift or Xcode; it has NOT been compiled, signed, run, or tested on a device.
+1. For new distribution builds, use Xcode 27 or later with iOS 27 SDK or later (Xcode 27.3 recommended as of December 2026). Keep the deployment target at iOS 16. Xcode 27 compilation, signing and device testing are not established by this source change.
 2. Review `project.yml`. Choose your development team and unique app/extension bundle identifiers. Set a real shared `GUARD_APP_GROUP` on BOTH targets. Keep the confirmed display name ドパガキガード.
 3. With XcodeGen already installed on that Mac, run `xcodegen generate` from this directory. It generates the Xcode project, Info.plists and entitlement files specified in the YAML. No dependency installation is included in this prototype.
 4. Open `JikanGuard.xcodeproj`. Verify the app embeds `GuardMonitor.appex`, both targets have Family Controls and the SAME App Group, and signing/provisioning actually includes these capabilities. Configure these through the owner's Apple account only with authorization; none was accessed or requested here.
@@ -24,6 +24,31 @@ This is NOT the Chrome extension ported verbatim: Screen Time activity is not pe
 6. Distribution requires the appropriate Family Controls entitlement approval and signing for the app and relevant extension. App Store/TestFlight submission, account fees, provisioning and entitlement applications are outside this delivery.
 
 Manual alternative: create an iOS SwiftUI app target `JikanGuard` and a Device Activity Monitor extension target `GuardMonitor`. Include `App/*.swift` only in the app, `Monitor/*.swift` only in the extension and `Shared/*.swift` in both. Copy the Info.plist keys, identifiers and capabilities from `project.yml`, including the extension principal class. Embed the extension in the app. Keep generated Swift template files out if they duplicate `@main` or the monitor class.
+
+## Xcode 27 distribution migration (April 2027)
+
+Apple's December 18, 2026 ITMS-90725 warning for version 1.0 build 1 confirms delivery with iOS 26.4 SDK succeeded, but iOS/iPadOS submissions from April 2027 require iOS 27 SDK or later in Xcode 27 or later. The precise effective day is not yet confirmed.
+
+Xcode 27.3 requires macOS Tahoe 26.6 or later and supports the iOS 16 deployment target and Swift 5 language mode. Keep both project.yml settings unchanged. Select the actual Xcode 27+ installation via DEVELOPER_DIR or Xcode settings. Preserve the real distribution identifiers, App Group, development team, profiles and Family Controls entitlements on both targets. Back up the real signing configuration before regenerating; repository identifiers are placeholders.
+
+From ios/, run the opt-in distribution preflight:
+
+```sh
+python3 Tests/check_release_sdk.py
+xcodegen generate
+```
+
+After restoring/verifying signing settings, archive JikanGuard for a generic iOS device in Xcode. Check the archive before uploading:
+
+```sh
+python3 Tests/check_release_sdk.py --archive /path/to/JikanGuard.xcarchive
+```
+
+The script rejects an old selected Xcode or device SDK, missing GuardMonitor.appex, and old or missing SDK/Xcode metadata in the archived app or extensions. This local preflight does not validate signatures or entitlements or replace App Store validation. It is deliberately not an automatic build phase, so existing development builds and the already-uploaded release are unaffected.
+
+Run the device tests below on iOS 27 and representative older devices, verify distribution entitlements and App Group, test installation/update and shield behavior, and use Organizer Validate App before uploading a new build with an incremented build number.
+
+Apple references: [Xcode system requirements](https://developer.apple.com/xcode/system-requirements), [App Store Connect release notes](https://developer.apple.com/help/app-store-connect/release-notes/), [Upcoming requirements](https://developer.apple.com/support/upcoming-requirements/), [Family Controls](https://developer.apple.com/documentation/xcode/configuring-family-controls).
 
 ## Timing semantics and outstanding risks
 
