@@ -16,6 +16,8 @@ struct GuardConfiguration: Codable {
     var minutes = 30
     var activityName: String? = nil
     var enabled = false
+    // Older configuration files omit this key; nil is the backward-compatible default.
+    var requiresReselection: Bool? = nil
     var hasSelection: Bool {
         !selection.applicationTokens.isEmpty || !selection.categoryTokens.isEmpty || !selection.webDomainTokens.isEmpty
     }
