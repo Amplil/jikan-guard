@@ -1,2 +1,21 @@
-PASS 21 assertions (pure Java only, not Android device tests)
-PASS all application Java sources, Java 17 bytecode target, official Android SDK 35 public API stub (Gradle/APK not tested)
+2026-12-20 Android advertising integration verification
+Upstream baseline: f2d6735d60b07a0deebe52a9279be866f180d9ae
+Baseline repository tree verified: 4dd15ce6729bb0a82cbaea1bb38eafd7fe1eb4ed
+
+PASS BudgetTest: 21 assertions (pure Java only)
+PASS AdSessionTest: 74 assertions (pure Java only)
+PASS Java 17 syntax parsing (not Android/GMA/UMP type checking)
+PASS XML syntax for source manifests
+PASS git diff --check
+
+Runtime used: JDK 21 compiler module with -source 17 -target 17.
+This environment has no Java 17 ct.sym; this is not a Java 17 bootclasspath check.
+
+NOT RUN: Gradle dependency resolution, Android/GMA/UMP compilation, Lint,
+actual manifest merging, APK/AAB generation, signing, Android device/emulator,
+SDK/UMP consent forms, network observation, Play/AdMob console verification.
+Source-manifest checks and synthetic manifest-audit checks do not verify a binary.
+See ADVERTISING.md for the remaining production release conditions.
+
+Historical note: the original snapshot recorded Android SDK 35 public API stub
+compilation of its pre-advertising sources. That result does not cover this change.

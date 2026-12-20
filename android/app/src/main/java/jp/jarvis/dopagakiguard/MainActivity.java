@@ -13,6 +13,7 @@ import java.util.*;
 import java.util.concurrent.*;
 public final class MainActivity extends Activity {
  private TextView status,permissions; private EditText minutes; private LinearLayout apps, usageSetup;
+ private HomeBanner homeBanner;
  private final ExecutorService worker=Executors.newSingleThreadExecutor();private int revision=0;
  private final Handler handler=new Handler(Looper.getMainLooper());
  private final Runnable refresh=new Runnable(){public void run(){update();handler.postDelayed(this,10000);}};
@@ -20,8 +21,12 @@ public final class MainActivity extends Activity {
  private TextView label(String s,int size){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(Color.rgb(32,33,57));t.setPadding(0,dp(8),0,dp(8));return t;}
  private void button(LinearLayout box,String title,Runnable action){Button b=new Button(this);b.setText(title);box.addView(b);b.setOnClickListener(v->action.run());}
  @Override public void onCreate(Bundle b){super.onCreate(b);
-  ScrollView scroll=new ScrollView(this);LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(24),dp(20),dp(24),dp(32));box.setBackgroundColor(Color.rgb(246,244,251));scroll.addView(box);setContentView(scroll);
-  box.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets i=insets.getInsets(WindowInsets.Type.systemBars());v.setPadding(dp(24)+i.left,dp(20)+i.top,dp(24)+i.right,dp(32)+i.bottom);return insets;});
+  LinearLayout screen=new LinearLayout(this);screen.setOrientation(LinearLayout.VERTICAL);screen.setBackgroundColor(Color.rgb(246,244,251));
+  ScrollView scroll=new ScrollView(this);LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(24),dp(20),dp(24),dp(32));scroll.addView(box);
+  screen.addView(scroll,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1));
+  LinearLayout bannerFooter=new LinearLayout(this);bannerFooter.setOrientation(LinearLayout.VERTICAL);bannerFooter.setVisibility(View.GONE);screen.addView(bannerFooter);
+  setContentView(screen);
+  screen.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets i=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.ime());v.setPadding(i.left,i.top,i.right,i.bottom);return insets;});
   TextView tagline=label("ドパガキに待ったを",12);tagline.setTextColor(Color.rgb(101,101,123));tagline.setPadding(0,0,0,0);box.addView(tagline);
   TextView title=label("ドパガキガード",26);title.setPadding(0,0,0,dp(8));box.addView(title);
   status=label(Usage.allowed(this)?"確認中…":"利用時間の計測をはじめる",24);box.addView(status);
@@ -36,6 +41,7 @@ public final class MainActivity extends Activity {
   button(usageSetup,"「アクセスを拒否されました」と出るとき",this::showUsageHelp);
   usageSetup.addView(label("許可はあとでも設定できます。許可しなくても、対象アプリや時間の目安は保存できます。",14));
   usageSetup.setVisibility(Usage.allowed(this)?View.GONE:View.VISIBLE);
+  homeBanner=new HomeBanner(this,box,bannerFooter);
   box.addView(label("1日の共通の目安（分）",18));minutes=new EditText(this);minutes.setInputType(InputType.TYPE_CLASS_NUMBER);minutes.setText(""+Usage.prefs(this).getInt("minutes",30));minutes.setContentDescription("1日合計の目安、1分から1440分");box.addView(minutes);
   button(box,"目安を保存",()->{try{int m=Integer.parseInt(minutes.getText().toString());if(m<1||m>1440)throw new NumberFormatException();Usage.prefs(this).edit().putInt("minutes",m).apply();update();Toast.makeText(this,"保存しました",Toast.LENGTH_SHORT).show();}catch(NumberFormatException e){minutes.setError("1〜1440分を入力してください");}});
   Switch notify=new Switch(this);notify.setText("目安に達したら通知する");notify.setChecked(Usage.prefs(this).getBoolean("notify",false));box.addView(notify);
@@ -44,7 +50,9 @@ public final class MainActivity extends Activity {
   button(box,"今すぐ確認",this::update);button(box,"通知のシステム設定",()->startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));
   box.addView(label("合計するアプリ",20));apps=new LinearLayout(this);apps.setOrientation(1);box.addView(apps);loadApps();
   button(box,"選択をすべて解除",()->{Usage.prefs(this).edit().putStringSet("selected",new HashSet<>()).apply();loadApps();update();});
-  box.addView(label("設定と選択は端末内のみ。通信・広告・アカウントはありません。利用履歴そのものは保存せず、Androidの履歴から計算します。",14));
+  box.addView(label(BuildConfig.ADS_ENABLED
+   ?"設定と選択は端末内のみ。利用履歴そのものは保存せず、Androidの履歴から計算します。利用時間・対象アプリ・生年月日を広告サービスへ渡すことはありません。広告と同意の確認ではGoogleのサービスが通信します。"
+   :"設定と選択は端末内のみ。通信・広告・アカウントはありません。利用履歴そのものは保存せず、Androidの履歴から計算します。",14));
  }
  private boolean openSettings(Intent intent){
   try{startActivity(intent);return true;}
@@ -92,7 +100,7 @@ public final class MainActivity extends Activity {
    status.setText(data.day+"\n今日の合計 "+(data.used/60000)+"分 "+((data.used/1000)%60)+"秒\n"+(remaining==0?"目安に達しました。ひと休みしましょう":"あと "+((remaining+59999)/60000)+"分（目安）"));CheckJob.check(this,data);
   });});
  }
- @Override protected void onResume(){super.onResume();CheckJob.schedule(this);handler.post(refresh);}
- @Override protected void onPause(){handler.removeCallbacks(refresh);super.onPause();}
- @Override protected void onDestroy(){handler.removeCallbacks(refresh);worker.shutdownNow();super.onDestroy();}
+ @Override protected void onResume(){super.onResume();CheckJob.schedule(this);handler.post(refresh);if(homeBanner!=null)homeBanner.onResume();}
+ @Override protected void onPause(){if(homeBanner!=null)homeBanner.onPause();handler.removeCallbacks(refresh);super.onPause();}
+ @Override protected void onDestroy(){if(homeBanner!=null)homeBanner.onDestroy();handler.removeCallbacks(refresh);worker.shutdownNow();super.onDestroy();}
 }

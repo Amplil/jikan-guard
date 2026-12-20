@@ -1,7 +1,101 @@
 plugins { id 'com.android.application' }
+
+// A normal build retains the existing ad-free application. No advertising SDK,
+// provider, permission, ID or UI is packaged until that build type is enabled.
+def booleanProperty = { String name ->
+    def raw = providers.gradleProperty(name).orNull
+    if (raw == null) return false
+    if (raw != 'true' && raw != 'false') {
+        throw new GradleException("${name} must be exactly true or false")
+    }
+    return raw == 'true'
+}
+def testAds = booleanProperty('enableTestAds')
+def productionAds = booleanProperty('enableProductionAds')
+def releaseReady = booleanProperty('adsReleaseReady')
+def productionAppId = providers.gradleProperty('admobAppId').orElse('').get()
+def productionBannerId = providers.gradleProperty('admobBannerId').orElse('').get()
+def testAppId = 'ca-app-pub-3940256099942544~3347511713'
+def testBannerId = 'ca-app-pub-3940256099942544/6300978111'
+def consentTestAppId = providers.gradleProperty('admobConsentTestAppId').orNull
+if (consentTestAppId != null) {
+    if (!testAds) {
+        throw new GradleException('admobConsentTestAppId requires enableTestAds=true and is only used by the debug build')
+    }
+    if (!(consentTestAppId ==~ /^ca-app-pub-[0-9]{16}~[0-9]{10}$/)) {
+        throw new GradleException('admobConsentTestAppId must be a complete Android App ID verified in the AdMob console')
+    }
+}
+def debugAppId = consentTestAppId != null ? consentTestAppId : testAppId
+
+if (productionAds) {
+    if (!releaseReady) {
+        throw new GradleException('Production ads require adsReleaseReady=true after the release checks in android/ADVERTISING.md')
+    }
+    def appIdMatch = productionAppId =~ /^ca-app-pub-([0-9]{16})~([0-9]{10})$/
+    def bannerIdMatch = productionBannerId =~ /^ca-app-pub-([0-9]{16})\/([0-9]{10})$/
+    if (!appIdMatch.matches() || !bannerIdMatch.matches()) {
+        throw new GradleException('Production ads require complete admobAppId and admobBannerId copied from the AdMob console')
+    }
+    if (appIdMatch.group(1) == '3940256099942544' || bannerIdMatch.group(1) == '3940256099942544') {
+        throw new GradleException('Google sample publisher IDs must not be used in a production ads build')
+    }
+    if (appIdMatch.group(1) != bannerIdMatch.group(1)) {
+        throw new GradleException('admobAppId and admobBannerId must belong to the same publisher')
+    }
+}
+
 android {
- namespace 'jp.jarvis.dopagakiguard'
- compileSdk 35
- defaultConfig { applicationId 'jp.jarvis.dopagakiguard'; minSdk 30; targetSdk 35; versionCode 1; versionName '0.1.0' }
- compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    namespace 'jp.jarvis.dopagakiguard'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'jp.jarvis.dopagakiguard'
+        minSdk 30
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildFeatures { buildConfig true }
+    buildTypes {
+        debug {
+            buildConfigField 'boolean', 'ADS_ENABLED', testAds.toString()
+            buildConfigField 'boolean', 'ADS_TEST_MODE', testAds.toString()
+            buildConfigField 'String', 'ADMOB_BANNER_ID', '"' + (testAds ? testBannerId : '') + '"'
+            // The optional app ID tests this app's UMP messages. The ad unit
+            // remains Google's sample banner; release never reads this value.
+            if (testAds) manifestPlaceholders = [admobAppId: debugAppId]
+        }
+        release {
+            buildConfigField 'boolean', 'ADS_ENABLED', productionAds.toString()
+            buildConfigField 'boolean', 'ADS_TEST_MODE', 'false'
+            buildConfigField 'String', 'ADMOB_BANNER_ID', '"' + (productionAds ? productionBannerId : '') + '"'
+            if (productionAds) manifestPlaceholders = [admobAppId: productionAppId]
+        }
+    }
+    sourceSets {
+        debug {
+            java.srcDir(testAds ? 'src/ads/java' : 'src/noAds/java')
+            if (testAds) manifest.srcFile 'src/ads/AndroidManifest.xml'
+        }
+        release {
+            java.srcDir(productionAds ? 'src/ads/java' : 'src/noAds/java')
+            if (productionAds) manifest.srcFile 'src/ads/AndroidManifest.xml'
+        }
+    }
+}
+
+dependencies {
+    // Google Mobile Ads Legacy; do not substitute the Next Gen SDK.
+    if (testAds) {
+        debugImplementation 'com.google.android.gms:play-services-ads:25.5.0'
+        debugImplementation 'com.google.android.ump:user-messaging-platform:4.0.0'
+    }
+    if (productionAds) {
+        releaseImplementation 'com.google.android.gms:play-services-ads:25.5.0'
+        releaseImplementation 'com.google.android.ump:user-messaging-platform:4.0.0'
+    }
 }
