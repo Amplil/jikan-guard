@@ -1,0 +1,22 @@
+# Documentation only: Gradle does not load this file automatically.
+# Prefer command-line -P properties or the developer's untracked Gradle settings.
+# Defaults: debug and release both contain no advertising SDK or advertising UI.
+
+# Enable official sample IDs for a debug build only:
+enableTestAds=false
+
+# Optional ONLY with enableTestAds=true: use this app's verified complete Android
+# App ID to test the UMP messages configured for it. Leave this property absent
+# to keep Google's sample App ID. The debug banner ALWAYS remains Google's fixed
+# sample ad unit, including with this override. This never changes release IDs.
+# admobConsentTestAppId=ca-app-pub-<16-digit-publisher>~<10-digit-app>
+
+# Production configuration: copy complete IDs from the AdMob console.
+# Do not reconstruct IDs from the shortened approval-email display.
+enableProductionAds=false
+admobAppId=
+admobBannerId=
+
+# Set true only after the release checks in android/ADVERTISING.md are complete.
+# This flag is a build guard; it does not verify console settings or device behavior.
+adsReleaseReady=false
