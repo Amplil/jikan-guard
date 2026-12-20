@@ -1,6 +1,6 @@
 # ドパガキガード iOS source prototype
 
-Native SwiftUI source for iOS 16+. The internal target is JikanGuard. The user-confirmed display name is ドパガキガード (all katakana), configured with `GUARD_DISPLAY_NAME` in `project.yml`. Internal target names and placeholder bundle identifiers remain unchanged.
+Native SwiftUI source for iOS 16+. The internal target is JikanGuard. The user-confirmed display name is ドパガキガード (all katakana), configured with `GUARD_DISPLAY_NAME` in `project.yml`. The internal target names are independent of the registered iOS bundle identifiers.
 
 ## Implemented source
 
@@ -14,14 +14,13 @@ Native SwiftUI source for iOS 16+. The internal target is JikanGuard. The user-c
 
 This is NOT the Chrome extension ported verbatim: Screen Time activity is not per-video playback measurement. No Chrome sync, real-time remaining-time report, background audio/video guarantees, or anti-tampering claims. The person can stop the guard or revoke individual authorization.
 
-## Build on a Mac (not performed here)
+## Build on a Mac
 
-1. Use Xcode with an iOS 16+ SDK. This source was prepared on Linux without Swift or Xcode; it has NOT been compiled, signed, run, or tested on a device.
-2. Review `project.yml`. Choose your development team and unique app/extension bundle identifiers. Set a real shared `GUARD_APP_GROUP` on BOTH targets. Keep the confirmed display name ドパガキガード.
-3. With XcodeGen already installed on that Mac, run `xcodegen generate` from this directory. It generates the Xcode project, Info.plists and entitlement files specified in the YAML. No dependency installation is included in this prototype.
-4. Open `JikanGuard.xcodeproj`. Verify the app embeds `GuardMonitor.appex`, both targets have Family Controls and the SAME App Group, and signing/provisioning actually includes these capabilities. Configure these through the owner's Apple account only with authorization; none was accessed or requested here.
-5. Build the JikanGuard scheme and run on a physical iOS 16+ device. Allow Screen Time access, select a small test app, choose one minute, start, then use that app to exercise the threshold.
-6. Distribution requires the appropriate Family Controls entitlement approval and signing for the app and relevant extension. App Store/TestFlight submission, account fees, provisioning and entitlement applications are outside this delivery.
+1. The required iOS deployment target is 16.0 or newer. The registered identifiers in `project.yml` are `jp.jarvis.dopagakiguard` (app), `jp.jarvis.dopagakiguard.monitor` (extension), and `group.jp.jarvis.dopagakiguard` (shared group).
+2. Run `sh ios/Tests/build_unsigned_simulator.sh` from the repository root on a Mac with Xcode and XcodeGen. The script regenerates the project in an isolated temporary directory, builds for Simulator with signing disabled, and checks the generated entitlement declarations, the app and embedded extension identifiers, and the shared group in the built Info.plists. This does NOT check distribution signing or change any Apple Developer settings.
+3. To open the project in Xcode, run `xcodegen generate` in `ios/`, open `JikanGuard.xcodeproj`, and select the `JikanGuard` scheme. Simulator builds with the registered Bundle ID have different app storage from the earlier placeholder-ID build.
+4. For a separately authorized signed build, select the AutoSystems team on both targets. The checked-in Team ID stays empty. Compare the App Group and Family Controls entitlement in each signed target and corresponding provisioning profile. A team-level approval label or unsigned Simulator build is not evidence that both distribution profiles include the capability.
+5. On a provisioned iPhone, allow Screen Time access, select an app, choose one minute, start, and exercise the threshold and stop/revocation cases below. No key generation, certificate management, portal changes, or App Store/TestFlight upload are part of the unsigned build check.
 
 Manual alternative: create an iOS SwiftUI app target `JikanGuard` and a Device Activity Monitor extension target `GuardMonitor`. Include `App/*.swift` only in the app, `Monitor/*.swift` only in the extension and `Shared/*.swift` in both. Copy the Info.plist keys, identifiers and capabilities from `project.yml`, including the extension principal class. Embed the extension in the app. Keep generated Swift template files out if they duplicate `@main` or the monitor class.
 
@@ -31,7 +30,7 @@ The repeating interval is local 00:00:00 through 23:59:59. This is a daily sched
 
 The app and monitor extension serialize the generation check and shield writes with a stable App Group file lock, separate from the atomically replaced settings file. Stop stages a durable journal and invalidates the old generation before clearing this app's named store. It then stops only the named registration outside the lock and removes the journal after the old registration no longer appears. A relaunch retries a saved cleanup and blocks a new start if it cannot finish. Existing settings without a journal still decode.
 
-Storage/authorization failures must not be mistaken for active enforcement. UI says registration succeeded, not that enforcement was observed. A busy or unavailable lock or settings read causes the extension to skip rather than apply unverified changes; an existing shield may persist until cleanup succeeds or authorization is revoked. If the first journal write fails, the retry state can only be kept in memory even though the app attempts the named stop. A timed-out callback may miss a shield update; scheduling, callback delivery, access while locked, OS daemon visibility, and already-orphaned registrations from an older build are not repaired or verified by this change. No live usage telemetry or token logging is included.
+Storage/authorization failures must not be mistaken for active enforcement. UI says registration succeeded, not that enforcement was observed. A busy or unavailable lock or settings read causes the extension to skip rather than apply unverified changes; an existing shield may persist until cleanup succeeds or authorization is revoked. If the first journal write fails, the retry state can only be kept in memory even though the app attempts the named stop. If staging fails, the old settings on disk can still admit a late callback after the best-effort clear; this remaining failure path was reproduced with the real transaction helper and a simulated shield, not on an iPhone. A timed-out callback may miss a shield update; scheduling, callback delivery, access while locked, OS daemon visibility, and already-orphaned registrations from an older build are not repaired or verified by this change. No live usage telemetry or token logging is included.
 
 ## Required device acceptance tests (all currently NOT RUN)
 

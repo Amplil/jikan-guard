@@ -8,9 +8,9 @@ settings:
   base:
     SWIFT_VERSION: '5.0'
     TARGETED_DEVICE_FAMILY: '1,2'
-    # Replace these values before signing; no account setup is performed here.
+    # Keep the team unset in source. Select the authorized team only for signed builds.
     DEVELOPMENT_TEAM: ''
-    GUARD_APP_GROUP: group.com.example.jikanguard
+    GUARD_APP_GROUP: group.jp.jarvis.dopagakiguard
     GUARD_DISPLAY_NAME: ドパガキガード
     CODE_SIGN_STYLE: Automatic
 targets:
@@ -20,7 +20,7 @@ targets:
     sources: [App, Shared]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.jikanguard
+        PRODUCT_BUNDLE_IDENTIFIER: jp.jarvis.dopagakiguard
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
       path: App/Info.plist
@@ -44,7 +44,7 @@ targets:
     sources: [Monitor, Shared]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.jikanguard.monitor
+        PRODUCT_BUNDLE_IDENTIFIER: jp.jarvis.dopagakiguard.monitor
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES
     info:
