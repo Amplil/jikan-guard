@@ -41,7 +41,21 @@ class SourceChecks(unittest.TestCase):
         self.assertIn('GUARD_DISPLAY_NAME: ドパガキガード', project)
         self.assertIn('as? String ?? "ドパガキガード"', view)
         self.assertIn('name: JikanGuard', project)
-        self.assertIn('PRODUCT_BUNDLE_IDENTIFIER: com.example.jikanguard', project)
+
+    def test_registered_ios_identifiers_and_unsigned_default_team(self):
+        project = (ROOT/'project.yml').read_text()
+        self.assertEqual(project.count('GUARD_APP_GROUP: group.jp.jarvis.dopagakiguard\n'), 1)
+        self.assertEqual(project.count('GuardAppGroup: $(GUARD_APP_GROUP)'), 2)
+        app = project.split('  JikanGuard:\n', 1)[1].split('  GuardMonitor:\n', 1)[0]
+        extension = project.split('  GuardMonitor:\n', 1)[1].split('schemes:', 1)[0]
+        self.assertIn('PRODUCT_BUNDLE_IDENTIFIER: jp.jarvis.dopagakiguard\n', app)
+        self.assertIn('PRODUCT_BUNDLE_IDENTIFIER: jp.jarvis.dopagakiguard.monitor\n', extension)
+        self.assertIn('- target: GuardMonitor\n        embed: true', app)
+        for target in (app, extension):
+            self.assertIn("com.apple.security.application-groups: ['$(GUARD_APP_GROUP)']", target)
+            self.assertIn('com.apple.developer.family-controls: true', target)
+        self.assertIn("DEVELOPMENT_TEAM: ''", project)
+        self.assertNotIn('com.example.jikanguard', project)
 
 if __name__ == '__main__':
     unittest.main()
