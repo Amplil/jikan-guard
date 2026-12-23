@@ -9,7 +9,7 @@ permissions:
 jobs:
   capture:
     runs-on: macos-26-intel
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -25,13 +25,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 4fbaa809f4714f685fba3707b8b194b2d12815ee
+          ref: 99db14c645aa3976f5077a5a6e087283802d285e
           persist-credentials: false
-      - name: Build the application from the source preceding build 1
+      - name: Test and build the proposed privacy-link update
         run: |
           set -euo pipefail
           xcodebuild -version
           git rev-parse HEAD
+          python3 ios/Tests/validate_localization.py
+          python3 ios/Tests/validate_source.py
+          bash ios/Tests/test_localization.sh
           if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
           cd ios
           xcodegen generate
