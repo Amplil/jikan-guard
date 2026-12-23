@@ -35,11 +35,13 @@ jobs:
           if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
           cd ios
           xcodegen generate
-          xcodebuild -project JikanGuard.xcodeproj -scheme JikanGuard -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dopagaki-derived" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          xcodebuild -project JikanGuard.xcodeproj -scheme JikanGuard -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dopagaki-derived" CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual build
       - name: Capture real simulator screenshots without simulated authorization
         run: |
           set -euo pipefail
           app="$RUNNER_TEMP/dopagaki-derived/Build/Products/Release-iphonesimulator/JikanGuard.app"
+          # Inspect Xcode-generated local Simulator entitlements; never grant or simulate Family Controls authorization.
+          codesign -d --entitlements :- "$app" 2>&1
           bundle=jp.jarvis.dopagakiguard
           out="$RUNNER_TEMP/store-screenshots"
           mkdir -p "$out"
@@ -53,16 +55,24 @@ jobs:
             xcrun simctl boot "$udid"
             xcrun simctl bootstatus "$udid" -b
             xcrun simctl status_bar "$udid" override --time '9:41'
-            xcrun simctl install "$udid" "$app"
             for language in ja en; do
+              xcrun simctl install "$udid" "$app"
+              xcrun simctl get_app_container "$udid" "$bundle" group.jp.jarvis.dopagakiguard || true
               locale=ja_JP
               if [[ "$language" == en ]]; then locale=en_US; fi
               xcrun simctl launch "$udid" "$bundle" -AppleLanguages "($language)" -AppleLocale "$locale"
-              sleep 7
+              # Cold launches take longer on standard Intel runners. Discard blank launch screens.
               image="$out/$kind-$language.png"
-              xcrun simctl io "$udid" screenshot "$image"
+              sleep 30
+              for attempt in 1 2 3 4 5; do
+                xcrun simctl io "$udid" screenshot "$image"
+                if [[ $(stat -f %z "$image") -ge 125000 ]]; then break; fi
+                sleep 10
+              done
+              [[ $(stat -f %z "$image") -ge 125000 ]]
               sips -g pixelWidth -g pixelHeight "$image"
               xcrun simctl terminate "$udid" "$bundle"
+              xcrun simctl uninstall "$udid" "$bundle"
             done
             xcrun simctl shutdown "$udid"
           python3 - "$out" <<'PY'
