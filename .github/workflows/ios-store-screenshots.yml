@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 4fbaa80
+          ref: 4fbaa809f4714f685fba3707b8b194b2d12815ee
           persist-credentials: false
       - name: Build the application from the source preceding build 1
         run: |
