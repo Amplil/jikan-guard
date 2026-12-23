@@ -16,6 +16,10 @@ struct GuardView: View {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "ドパガキガード"
     }
 
+    private var privacyPolicyURL: URL {
+        GuardL10n.privacyPolicyURL(language: Bundle.main.preferredLocalizations.first)
+    }
+
     private var minutes: Binding<Int> {
         Binding(get: { model.configuration.minutes }, set: { model.setMinutes($0) })
     }
@@ -53,6 +57,11 @@ struct GuardView: View {
                         Text("permission.approved")
                         Text("permission.approved.guidance")
                     }
+                }
+                // These links remain accessible without Screen Time permission or shared settings.
+                Section {
+                    Link("privacy.policy", destination: privacyPolicyURL)
+                    Link("support.contact", destination: GuardL10n.supportURL(language: Bundle.main.preferredLocalizations.first))
                 }
                 Section("limit.section") {
                     Stepper(limitText, value: minutes, in: 1...1440)

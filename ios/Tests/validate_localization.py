@@ -36,7 +36,7 @@ class LocalizationChecks(unittest.TestCase):
         used = set(re.findall(r'"([a-z]+(?:\.[a-z]+)+)"', source))
         for lang, table in self.tables.items():
             self.assertEqual(set(table), used, lang)
-        self.assertEqual(len(used), 45)
+        self.assertEqual(len(used), 47)
 
     def test_no_unlocalized_japanese_copy_except_fallback_brand(self):
         for path in SOURCES:
