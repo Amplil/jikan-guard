@@ -266,17 +266,17 @@ test('shared daily budget blocks exactly at the combined total and stays off for
   assert.equal(budgetOf(1, ledger).remainingMs, 0);
 });
 
-test('toolbar badge uses 1h30m above one hour and mm:ss below it', () => {
+test('toolbar badge uses compact 1h30 above one hour and mm:ss below it', () => {
   assert.equal(countdownBadge(0), '00:00');
   assert.equal(countdownBadge(1), '00:01');
   assert.equal(countdownBadge(9 * 60000 + 59000), '09:59');
   assert.equal(countdownBadge(10 * 60000), '10:00');
   assert.equal(countdownBadge(59 * 60000 + 59000), '59:59');
-  assert.equal(countdownBadge(60 * 60000), '1h0m');
-  assert.equal(countdownBadge(90 * 60000), '1h30m');
-  assert.equal(countdownBadge(10 * 3600000), '10h0m');
-  assert.equal(countdownBadge(10 * 3600000 + 30 * 60000), '10h30m');
-  assert.equal(countdownBadge(24 * 3600000), '24h0m');
+  assert.equal(countdownBadge(60 * 60000), '1h0');
+  assert.equal(countdownBadge(90 * 60000), '1h30');
+  assert.equal(countdownBadge(10 * 3600000), '10h0');
+  assert.equal(countdownBadge(10 * 3600000 + 30 * 60000), '10h30');
+  assert.equal(countdownBadge(24 * 3600000), '24h0');
   assert.equal(remainingPhrase(40000), '40秒');
   assert.equal(remainingPhrase(90000), '1分30秒');
   assert.equal(remainingPhrase(30 * 60000), '30分');
