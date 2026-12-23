@@ -44,3 +44,5 @@
 "selection.counts" = "Apps: %1$@; Categories: %2$@; Websites: %3$@";
 "selection.required" = "Your previous selection can't be used. Choose what to limit again.";
 "status.section" = "Status";
+"privacy.policy" = "Privacy policy";
+"support.contact" = "Contact support";

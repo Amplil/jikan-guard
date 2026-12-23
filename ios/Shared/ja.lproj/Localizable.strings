@@ -44,3 +44,5 @@
 "selection.counts" = "アプリ %1$@・カテゴリ %2$@・Webサイト %3$@";
 "selection.required" = "前の選択は使えません。対象を選び直してください。";
 "status.section" = "状態";
+"privacy.policy" = "プライバシーポリシー";
+"support.contact" = "お問い合わせ";

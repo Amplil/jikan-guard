@@ -31,6 +31,17 @@ class SourceChecks(unittest.TestCase):
         self.assertEqual(text.count("com.apple.security.application-groups: ['$(GUARD_APP_GROUP)']"), 2)
         self.assertIn('com.apple.deviceactivity.monitor-extension', text)
         self.assertIn("iOS: '16.0'", text)
+    def test_accessible_privacy_and_support(self):
+        view = (ROOT/'App/JikanGuardApp.swift').read_text(encoding='utf-8')
+        localization = (ROOT/'Shared/GuardL10n.swift').read_text(encoding='utf-8')
+        self.assertIn('Link("privacy.policy", destination: privacyPolicyURL)', view)
+        self.assertIn('Link("support.contact", destination: GuardL10n.supportURL', view)
+        links = view.split("These links remain accessible", 1)[1].split('Section("limit.section")', 1)[0]
+        self.assertNotIn('.disabled(', links)
+        self.assertNotIn('if model', links)
+        self.assertIn('https://github.com/Amplil/jikan-guard/blob/main/ios/', localization)
+        self.assertIn('https://www.autosystems.tech', localization)
+
     def test_default(self):
         self.assertIn('var minutes = 30', (ROOT/'Shared/GuardConfiguration.swift').read_text())
 
