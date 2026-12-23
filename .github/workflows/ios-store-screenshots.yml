@@ -14,10 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - device: iPhone 17
-            kind: iphone
-          - device: iPad Pro 13-inch (M5)
-            kind: ipad
+          - device: iPhone 17 Pro Max
+            kind: iphone-large
     env:
       CAPTURE_DEVICE: ${{ matrix.device }}
       CAPTURE_KIND: ${{ matrix.kind }}
@@ -25,9 +23,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 99db14c645aa3976f5077a5a6e087283802d285e
+          ref: ea4e2dc1fc8eaf561b6aa46b152de6cc28f76b07
           persist-credentials: false
-      - name: Test and build the proposed privacy-link update
+      - name: Test and build the merged privacy-link update
         run: |
           set -euo pipefail
           xcodebuild -version
@@ -81,12 +79,12 @@ jobs:
           python3 - "$out" <<'PY'
           import pathlib,struct,sys
           p=pathlib.Path(sys.argv[1])
-          expected={"iphone":{(1179,2556),(1206,2622)},"ipad":{(2048,2732),(2064,2752)}}
+          expected={"iphone-large":{(1320,2868)}}
           for img in sorted(p.glob("*.png")):
               with img.open("rb") as f: header=f.read(24)
               assert header[:8]==b"\x89PNG\r\n\x1a\n",img
               size=struct.unpack(">II",header[16:24])
-              assert size in expected[img.stem.split("-")[0]],(img,size)
+              assert size in expected[img.stem.rsplit("-",1)[0]],(img,size)
           assert len(list(p.glob("*.png")))==2
           PY
       - uses: actions/upload-artifact@v4
