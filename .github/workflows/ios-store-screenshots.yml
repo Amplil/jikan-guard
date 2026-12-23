@@ -1,0 +1,76 @@
+name: iOS App Store screenshot capture
+on:
+  push:
+    branches: [jarvis/ios-store-screenshots-1223]
+    paths: ['.github/workflows/ios-store-screenshots.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4fbaa80
+          persist-credentials: false
+      - name: Build the application from the source preceding build 1
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          git rev-parse HEAD
+          if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
+          cd ios
+          xcodegen generate
+          xcodebuild -project JikanGuard.xcodeproj -scheme JikanGuard -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dopagaki-derived" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Capture real simulator screenshots without simulated authorization
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/dopagaki-derived/Build/Products/Release-iphonesimulator/JikanGuard.app"
+          bundle=jp.jarvis.dopagakiguard
+          out="$RUNNER_TEMP/store-screenshots"
+          mkdir -p "$out"
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/simulators.json"
+          source_commit="$(git rev-parse HEAD)"
+          printf 'Source commit: %s\n' "$source_commit" > "$out/source.txt"
+          xcodebuild -version >> "$out/source.txt"
+          for device in 'iPhone 17' 'iPad Pro 13-inch (M5)'; do
+            udid="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); a=[x["udid"] for k,v in d["devices"].items() if "iOS-26-4" in k for x in v if x["name"]==sys.argv[2] and x.get("isAvailable")]; assert a, (sys.argv[2],list(d["devices"])); print(a[0])' "$RUNNER_TEMP/simulators.json" "$device")"
+            kind=iphone
+            if [[ "$device" == iPad* ]]; then kind=ipad; fi
+            xcrun simctl boot "$udid"
+            xcrun simctl bootstatus "$udid" -b
+            xcrun simctl status_bar "$udid" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
+            xcrun simctl install "$udid" "$app"
+            for language in ja en; do
+              locale=ja_JP
+              if [[ "$language" == en ]]; then locale=en_US; fi
+              xcrun simctl launch "$udid" "$bundle" -AppleLanguages "($language)" -AppleLocale "$locale"
+              sleep 7
+              image="$out/$kind-$language.png"
+              xcrun simctl io "$udid" screenshot "$image"
+              sips -g pixelWidth -g pixelHeight "$image"
+              xcrun simctl terminate "$udid" "$bundle"
+            done
+            xcrun simctl shutdown "$udid"
+          done
+          python3 - "$out" <<'PY'
+          import pathlib,struct,sys
+          p=pathlib.Path(sys.argv[1])
+          expected={"iphone":{(1179,2556),(1206,2622)},"ipad":{(2048,2732),(2064,2752)}}
+          for img in sorted(p.glob("*.png")):
+              with img.open("rb") as f: header=f.read(24)
+              assert header[:8]==b"\x89PNG\r\n\x1a\n",img
+              size=struct.unpack(">II",header[16:24])
+              assert size in expected[img.stem.split("-")[0]],(img,size)
+          assert len(list(p.glob("*.png")))==4
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dopagaki-store-screenshots
+          path: ${{ runner.temp }}/store-screenshots
+          if-no-files-found: error
+          retention-days: 7
