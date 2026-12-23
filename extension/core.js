@@ -81,7 +81,7 @@ export function creditInterval(ledger, domain, start, end, now=Date.now(), since
 export function ruleStatus(rule, ledger, budget) {
   return {...rule, usedMs: usedMs(ledger, rule.domain), remainingMs: budget.remainingMs, blocked: Boolean(rule.enabled && budget.blocked)};
 }
-/** 1h30m while an hour remains. Below one hour, mm:ss so seconds can tick. */
+/** Compact 1h30 while an hour remains. Below one hour, mm:ss so seconds can tick. */
 export function countdownBadge(remainingMs) {
   const seconds = Math.max(0, Math.ceil((Number(remainingMs) || 0) / 1000));
   const hours = Math.floor(seconds / 3600);

@@ -1,6 +1,6 @@
 {
   "name": "jikan-guard",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "登録サイトを合わせた1日の合計時間を制限する Chrome 拡張",
