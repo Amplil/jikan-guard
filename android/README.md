@@ -68,3 +68,12 @@ OSの制限をアプリが変更する処理はありません。Google公式案
 - ホーム、Android設定、ロック画面及び対象外のアプリには表示しない。ホームに戻る、制限を停止、権限解除、日付が変わる、対象から除外する場合も確認する。
 - Android 14以降では specialUse の前景サービスを使用。Play Console の前景サービス用途申告、プライバシーポリシーと掲載内容の更新、実機の動画・画面遮断確認が公開前に必要。
 - https://developer.android.com/develop/background-work/services/fgs/service-types
+## Android 0.2.0 — audio/video limit behavior
+
+The explicit foreground usage-limiting service associates audio focus with the actual visible opaque limit overlay. It requests Android `AUDIOFOCUS_GAIN` only on active media while a selected, over-budget app is in the foreground, releases it on home/lock/unblock/stop/revocation, and rate-limits renewals after permanent loss. No global volume mutation, recording, microphone permission, media-notification access, Accessibility service, or new data collection. Android 12+ enforces fading for qualifying focus holders; cooperative players pause on permanent loss on earlier versions as well. Apps not participating in Android audio focus, speech-content exceptions, and playback outside the visible-overlay context may not stop; this is not a guaranteed kill switch for arbitrary applications. See https://developer.android.com/media/optimize/audio-focus.
+
+### Verification (2026-12-27 JST)
+
+- Official Android SDK 35, AGP 8.7.3 and Gradle 8.9: audio-gate Java tests (plus 29 budget and 74 ad-session assertions), debug build and lint completed.
+- Separate offline Android 15 fixture (H.264 video + generated AAC 523 Hz tone) with a standard `AUDIOFOCUS_GAIN` player. The user-enabled foreground service was started through the app; cap 4 minutes preserving earlier local fixture usage. At 00:11:27.816 the fixture opened, its video and sound played continuously; at 00:12:08.417 it received permanent focus loss without reopening. At 00:12:09.158 playback was false, music-active false, and position fixed at 2159 ms. The overlay belonged to `jp.jarvis.dopagakiguard` with SYSTEM_ALERT_WINDOW. Returning Home released the guard's audio focus at 00:12:50.061. No notification permission, real external video or phone was involved.
+- Deliberate noncompliant player test: after its permanent focus loss the platform applied a fade-to-zero (VolumeShaper) but subsequently faded it back in while playback continued. This establishes a real limitation, not proof of unconditional audio muting. The app does not globally change media volume or gain new notification/Accessibility privileges. Physical YouTube/PiP and iOS remain separately unverified.

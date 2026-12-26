@@ -31,7 +31,7 @@ public final class MainActivity extends Activity {
   TextView title=label("ドパガキガード",26);title.setPadding(0,0,0,dp(8));box.addView(title);
   status=label(Usage.allowed(this)?"確認中…":"利用時間の計測をはじめる",24);box.addView(status);
   box.addView(label("選んだアプリを合計して、毎日0時に区切ります。動画だけでなく、アプリが手前にある時間の推定です。",15));
-  box.addView(label("制限を開始すると、対象アプリの利用時間が上限に達した際、画面を覆って利用を止めます。OSの記録や分割画面などにより誤差があります。",15));
+  box.addView(label("制限時間に達すると対象アプリの画面を覆い、対応する動画・音楽の音声を止めます。Androidの仕様により停止できないアプリや、利用時間に誤差が生じる場合があります。",15));
   permissions=label("",14);box.addView(permissions);
   blockingStatus=label("",15);box.addView(blockingStatus);
   button(box,"画面を覆う権限の設定",this::openOverlaySettings);

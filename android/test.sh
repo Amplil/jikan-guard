@@ -19,6 +19,8 @@ mkdir -p .tests-build
 "$java_cmd" -m jdk.compiler/com.sun.tools.javac.Main -source 17 -target 17 -d .tests-build \
     app/src/main/java/jp/jarvis/dopagakiguard/Budget.java \
     app/src/main/java/jp/jarvis/dopagakiguard/AdSession.java \
-    tests/BudgetTest.java tests/AdSessionTest.java
+    app/src/main/java/jp/jarvis/dopagakiguard/AudioFocusGate.java \
+    tests/BudgetTest.java tests/AdSessionTest.java tests/AudioFocusGateTest.java
 "$java_cmd" -cp .tests-build BudgetTest
 "$java_cmd" -cp .tests-build AdSessionTest
+"$java_cmd" -cp .tests-build AudioFocusGateTest

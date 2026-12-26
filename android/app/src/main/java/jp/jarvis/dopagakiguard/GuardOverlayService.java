@@ -5,6 +5,9 @@ import android.content.*;
 import android.content.pm.*;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.os.*;
 import android.provider.Settings;
 import android.view.*;
@@ -21,6 +24,26 @@ public final class GuardOverlayService extends Service {
  private final Handler main=new Handler(Looper.getMainLooper());
  private final ExecutorService worker=Executors.newSingleThreadExecutor();
  private View overlay;
+ private AudioManager audio;
+ private AudioFocusRequest audioRequest;
+ private AudioFocusGate audioGate;
+ @Override public void onCreate(){
+  super.onCreate();
+  audio=getSystemService(AudioManager.class);
+  audioRequest=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+   .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+   .setAcceptsDelayedFocusGain(false)
+   .setOnAudioFocusChangeListener(change->{
+    if(audioGate==null)return;
+    if(change==AudioManager.AUDIOFOCUS_LOSS)audioGate.permanentLoss();
+    else if(change==AudioManager.AUDIOFOCUS_GAIN)audioGate.gain();
+   },main).build();
+  audioGate=new AudioFocusGate(new AudioFocusGate.Port(){
+   public boolean musicActive(){try{return audio!=null&&audio.isMusicActive();}catch(RuntimeException ignored){return false;}}
+   public boolean acquire(){try{return audio!=null&&audio.requestAudioFocus(audioRequest)==AudioManager.AUDIOFOCUS_REQUEST_GRANTED;}catch(RuntimeException ignored){return false;}}
+   public void release(){try{if(audio!=null)audio.abandonAudioFocusRequest(audioRequest);}catch(RuntimeException ignored){}}
+  });
+ }
  private boolean stopped,checking;
  private final Runnable poll=new Runnable(){public void run(){
   if(stopped)return;
@@ -65,7 +88,7 @@ public final class GuardOverlayService extends Service {
   if(Budget.shouldBlock(snapshot.used,cap,snapshot.foreground,Usage.selected(this),exempt))show();else hide();
  }
  private void show(){
-  if(overlay!=null)return;
+  if(overlay!=null){audioGate.update(true,SystemClock.elapsedRealtime());return;}
   LinearLayout screen=new LinearLayout(this);screen.setOrientation(LinearLayout.VERTICAL);screen.setGravity(Gravity.CENTER);
   screen.setBackgroundColor(Color.rgb(248,246,252));screen.setClickable(true);
   int pad=(int)(28*getResources().getDisplayMetrics().density);screen.setPadding(pad,pad,pad,pad);
@@ -76,9 +99,9 @@ public final class GuardOverlayService extends Service {
   WindowManager.LayoutParams params=new WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT,
    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.OPAQUE);
   params.gravity=Gravity.TOP|Gravity.START;
-  try{getSystemService(WindowManager.class).addView(screen,params);overlay=screen;}catch(RuntimeException ignored){overlay=null;}
+  try{getSystemService(WindowManager.class).addView(screen,params);overlay=screen;audioGate.update(true,SystemClock.elapsedRealtime());}catch(RuntimeException ignored){overlay=null;audioGate.clear();}
  }
- private void hide(){if(overlay!=null){try{getSystemService(WindowManager.class).removeViewImmediate(overlay);}catch(RuntimeException ignored){}overlay=null;}}
+ private void hide(){if(audioGate!=null)audioGate.clear();if(overlay!=null){try{getSystemService(WindowManager.class).removeViewImmediate(overlay);}catch(RuntimeException ignored){}overlay=null;}}
  private void stopGuard(){stopped=true;running=false;Usage.prefs(this).edit().putBoolean(ENABLED,false).apply();main.removeCallbacks(poll);hide();stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();}
  @Override public void onDestroy(){stopped=true;running=false;main.removeCallbacks(poll);hide();worker.shutdownNow();super.onDestroy();}
 }
