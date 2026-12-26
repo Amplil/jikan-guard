@@ -29,5 +29,22 @@ public final class Budget {
   if(active.values().stream().anyMatch(selected::contains))total+=Math.max(0,end-previous);
   return Math.min(end-start,total);
  }
+ /** Most recently resumed still-active package, never inferred from content. */
+ public static String foreground(List<Event> source,long end){
+  List<Event> events=new ArrayList<>(source);events.sort(Comparator.comparingLong(e->e.time));
+  LinkedHashMap<String,String> active=new LinkedHashMap<>();
+  for(Event e:events){
+   if(e.time>end)break;
+   if(e.kind==CLEAR)active.clear();
+   else if(e.kind==PAUSE)active.remove(e.key);
+   else if(e.kind==RESUME){active.remove(e.key);active.put(e.key,e.pkg);}
+  }
+  String foreground=null;
+  for(String pkg:active.values())foreground=pkg;
+  return foreground;
+ }
+ public static boolean shouldBlock(long used,long cap,String foreground,Set<String> selected,Set<String> exempt){
+  return foreground!=null&&selected.contains(foreground)&&!exempt.contains(foreground)&&used>=cap;
+ }
  private Budget(){}
 }

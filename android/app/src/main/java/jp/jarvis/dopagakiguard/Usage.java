@@ -10,7 +10,7 @@ final class Usage {
  static SharedPreferences prefs(Context c){return c.getSharedPreferences("guard",Context.MODE_PRIVATE);}
  static Set<String> selected(Context c){return new HashSet<>(prefs(c).getStringSet("selected",Collections.emptySet()));}
  static boolean allowed(Context c){return c.getSystemService(AppOpsManager.class).unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,Process.myUid(),c.getPackageName())==AppOpsManager.MODE_ALLOWED;}
- static final class Snapshot {final long used;final String day; Snapshot(long u,String d){used=u;day=d;}}
+ static final class Snapshot {final long used;final String day,foreground; Snapshot(long u,String d,String f){used=u;day=d;foreground=f;}}
  static Snapshot read(Context c){
   if(!allowed(c)||!c.getSystemService(UserManager.class).isUserUnlocked())return null;
   long now=System.currentTimeMillis(),start=Budget.midnight(now,ZoneId.systemDefault());
@@ -26,6 +26,6 @@ final class Usage {
    // The public SDK exposes class names, not per-instance IDs.
    if(k!=0)events.add(new Budget.Event(e.getTimeStamp(),e.getPackageName(),k,e.getPackageName()+":"+e.getClassName()));
   }
-  return new Snapshot(Budget.total(events,selected(c),start,now),Budget.day(now,ZoneId.systemDefault()));
+  return new Snapshot(Budget.total(events,selected(c),start,now),Budget.day(now,ZoneId.systemDefault()),Budget.foreground(events,now));
  }
 }

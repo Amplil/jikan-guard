@@ -18,6 +18,15 @@ class SourceChecks(unittest.TestCase):
         text = (ROOT/'App/GuardModel.swift').read_text()
         self.assertLess(text.index('configuration.hasSelection'), text.index('center.startMonitoring'))
         self.assertLess(text.index('ConfigurationStore.save(next)'), text.index('center.startMonitoring'))
+    def test_threshold_directly_applies_system_shield(self):
+        model = (ROOT/'App/GuardModel.swift').read_text(encoding='utf-8')
+        monitor = (ROOT/'Monitor/ActivityMonitor.swift').read_text(encoding='utf-8')
+        self.assertIn('threshold: DateComponents(minute: next.minutes)', model)
+        body = monitor.split('override func eventDidReachThreshold', 1)[1].split('override func intervalDidEnd', 1)[0]
+        for property in ['applications', 'webDomains', 'applicationCategories', 'webDomainCategories']:
+            self.assertIn('store.shield.' + property + ' =', body)
+        self.assertNotIn('UNUserNotificationCenter', body)
+        self.assertIn('withCurrentActivity(activity)', body)
     def test_old_callback_guard(self):
         text = (ROOT/'Monitor/ActivityMonitor.swift').read_text()
         self.assertIn('MonitorTransaction.callback(', text)
