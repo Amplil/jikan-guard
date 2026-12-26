@@ -12,7 +12,7 @@ import android.widget.*;
 import java.util.*;
 import java.util.concurrent.*;
 public final class MainActivity extends Activity {
- private TextView status,permissions; private EditText minutes; private LinearLayout apps, usageSetup;
+ private TextView status,permissions,blockingStatus; private EditText minutes; private LinearLayout apps, usageSetup;
  private HomeBanner homeBanner;
  private final ExecutorService worker=Executors.newSingleThreadExecutor();private int revision=0;
  private final Handler handler=new Handler(Looper.getMainLooper());
@@ -31,8 +31,12 @@ public final class MainActivity extends Activity {
   TextView title=label("ドパガキガード",26);title.setPadding(0,0,0,dp(8));box.addView(title);
   status=label(Usage.allowed(this)?"確認中…":"利用時間の計測をはじめる",24);box.addView(status);
   box.addView(label("選んだアプリを合計して、毎日0時に区切ります。動画だけでなく、アプリが手前にある時間の推定です。",15));
-  box.addView(label("これは利用状況・お知らせの試作版です。他のアプリをブロックしません。OSの記録や分割画面などにより誤差があります。",15));
+  box.addView(label("制限を開始すると、対象アプリの利用時間が上限に達した際、画面を覆って利用を止めます。OSの記録や分割画面などにより誤差があります。",15));
   permissions=label("",14);box.addView(permissions);
+  blockingStatus=label("",15);box.addView(blockingStatus);
+  button(box,"画面を覆う権限の設定",this::openOverlaySettings);
+  button(box,"利用制限を開始",this::startBlocking);
+  button(box,"利用制限を停止",this::stopBlocking);
   usageSetup=new LinearLayout(this);usageSetup.setOrientation(LinearLayout.VERTICAL);box.addView(usageSetup);
   usageSetup.addView(label("使い始めるには",19));
   usageSetup.addView(label("選んだアプリを何分使ったか、端末内だけで集計します。使用状況データは外部に送信しません。",15));
@@ -53,6 +57,27 @@ public final class MainActivity extends Activity {
   box.addView(label(BuildConfig.ADS_ENABLED
    ?"設定と選択は端末内のみ。利用履歴そのものは保存せず、Androidの履歴から計算します。利用時間・対象アプリ・生年月日を広告サービスへ渡すことはありません。広告と同意の確認ではGoogleのサービスが通信します。"
    :"設定と選択は端末内のみ。通信・広告・アカウントはありません。利用履歴そのものは保存せず、Androidの履歴から計算します。",14));
+ }
+ private void openOverlaySettings(){
+  new AlertDialog.Builder(this).setTitle("利用制限のための画面表示")
+   .setMessage("選んだアプリの利用時間が上限に達したとき、ドパガキガードがその画面を覆います。使用中のアプリ名と利用時間は端末内のみで処理し、画面の内容は読み取りません。制限を停止したりAndroid設定で権限を解除できます。")
+   .setNegativeButton("キャンセル",null).setPositiveButton("同意して設定を開く",(d,n)->{
+    if(!openSettings(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.fromParts("package",getPackageName(),null))))
+     Toast.makeText(this,"Android設定の「他のアプリの上に表示」を開いてください",Toast.LENGTH_LONG).show();
+   }).show();
+ }
+ private void startBlocking(){
+  if(!Usage.allowed(this)){openUsageSettings();return;}
+  if(!Settings.canDrawOverlays(this)){openOverlaySettings();return;}
+  if(Usage.selected(this).isEmpty()){Toast.makeText(this,"対象アプリを選択してください",Toast.LENGTH_SHORT).show();return;}
+  Usage.prefs(this).edit().putBoolean(GuardOverlayService.ENABLED,true).apply();
+  try{startForegroundService(new Intent(this,GuardOverlayService.class));}
+  catch(RuntimeException e){Usage.prefs(this).edit().putBoolean(GuardOverlayService.ENABLED,false).apply();Toast.makeText(this,"制限を開始できませんでした",Toast.LENGTH_LONG).show();}
+  handler.postDelayed(this::update,800);
+ }
+ private void stopBlocking(){
+  Usage.prefs(this).edit().putBoolean(GuardOverlayService.ENABLED,false).apply();
+  stopService(new Intent(this,GuardOverlayService.class));update();
  }
  private boolean openSettings(Intent intent){
   try{startActivity(intent);return true;}
@@ -89,6 +114,7 @@ public final class MainActivity extends Activity {
  }
  private void update(){
   int version=++revision;boolean granted=Usage.allowed(this);
+  blockingStatus.setText("画面遮断: "+(GuardOverlayService.running?"有効":(Settings.canDrawOverlays(this)?"停止中（開始ボタンで有効にする）":"権限未設定")));
   usageSetup.setVisibility(granted?View.GONE:View.VISIBLE);
   permissions.setText("利用状況: "+(granted?"許可あり":"設定待ち（未計測）")+"　通知: "+(CheckJob.notificationsAllowed(this)?"許可あり":"未許可 / 無効"));
   if(!granted){status.setText("利用時間の計測をはじめる");return;}

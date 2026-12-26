@@ -28,6 +28,16 @@ public class BudgetTest {
   eq(sum(new Budget.Event(100,"a",1,"a:One"),new Budget.Event(250,"a",2,"a:Unknown")),900);
   eq(sum(new Budget.Event(100,"a",1,"a:One"),new Budget.Event(200,"a",1,"a:Two"),
          e(350,null,3)),250);
+  Set<String> selected=Set.of("video","social"), exempt=Set.of("home","settings");
+  List<Budget.Event> watching=List.of(e(0,"video",1));
+  eq(Budget.shouldBlock(Budget.total(watching,selected,0,59999),60000,Budget.foreground(watching,59999),selected,exempt)?1:0,0);
+  eq(Budget.shouldBlock(Budget.total(watching,selected,0,60000),60000,Budget.foreground(watching,60000),selected,exempt)?1:0,1);
+  eq(Budget.shouldBlock(60000,60000,Budget.foreground(List.of(e(0,"video",1),e(61000,"video",2),e(61000,"home",1)),62000),selected,exempt)?1:0,0);
+  eq(Budget.shouldBlock(60000,60000,Budget.foreground(List.of(e(0,"video",1),e(61000,"video",2),e(61000,"home",1),e(62000,"social",1)),63000),selected,exempt)?1:0,1);
+  eq(Budget.shouldBlock(60000,60000,Budget.foreground(List.of(e(0,"video",1),e(61000,null,3)),62000),selected,exempt)?1:0,0);
+  eq(Budget.shouldBlock(60000,60000,"settings",Set.of("settings"),exempt)?1:0,0);
+  eq(Budget.shouldBlock(0,60000,"video",selected,exempt)?1:0,0);
+  eq(Budget.shouldBlock(60000,60000,"video",Set.of(),exempt)?1:0,0);
   System.out.println("PASS "+count+" assertions (pure Java only, not Android device tests)");
  }
 }
