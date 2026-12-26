@@ -22,7 +22,7 @@ public final class MainActivity extends Activity {
  private void button(LinearLayout box,String title,Runnable action){Button b=new Button(this);b.setText(title);box.addView(b);b.setOnClickListener(v->action.run());}
  @Override public void onCreate(Bundle b){super.onCreate(b);
   LinearLayout screen=new LinearLayout(this);screen.setOrientation(LinearLayout.VERTICAL);screen.setBackgroundColor(Color.rgb(246,244,251));
-  ScrollView scroll=new ScrollView(this);LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(24),dp(20),dp(24),dp(32));scroll.addView(box);
+  ScrollView scroll=new ScrollView(this);LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(dp(24),dp(20),dp(24),dp(32));scroll.addView(box);
   screen.addView(scroll,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1));
   LinearLayout bannerFooter=new LinearLayout(this);bannerFooter.setOrientation(LinearLayout.VERTICAL);bannerFooter.setVisibility(View.GONE);screen.addView(bannerFooter);
   setContentView(screen);
@@ -52,7 +52,7 @@ public final class MainActivity extends Activity {
   box.addView(label("通知は約15分以上の間隔で確認し、OSにより遅延・停止します。リアルタイムではありません。再起動後はこのアプリを開くと再開。1日1回まで。",14));
   notify.setOnCheckedChangeListener((v,on)->{Usage.prefs(this).edit().putBoolean("notify",on).apply();if(on&&Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},11);int result=CheckJob.schedule(this);if(result!=android.app.job.JobScheduler.RESULT_SUCCESS)Toast.makeText(this,"定期確認を登録できませんでした。アプリ内の確認は使えます",Toast.LENGTH_LONG).show();update();});
   button(box,"今すぐ確認",this::update);button(box,"通知のシステム設定",()->startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));
-  box.addView(label("合計するアプリ",20));apps=new LinearLayout(this);apps.setOrientation(1);box.addView(apps);loadApps();
+  box.addView(label("合計するアプリ",20));apps=new LinearLayout(this);apps.setOrientation(LinearLayout.VERTICAL);box.addView(apps);loadApps();
   button(box,"選択をすべて解除",()->{Usage.prefs(this).edit().putStringSet("selected",new HashSet<>()).apply();loadApps();update();});
   box.addView(label(BuildConfig.ADS_ENABLED
    ?"設定と選択は端末内のみ。利用履歴そのものは保存せず、Androidの履歴から計算します。利用時間・対象アプリ・生年月日を広告サービスへ渡すことはありません。広告と同意の確認ではGoogleのサービスが通信します。"
