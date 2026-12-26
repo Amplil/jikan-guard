@@ -26,12 +26,12 @@ Accessibility、Device Admin、全パッケージ参照、正確なアラーム�
 
 ## ビルド
 Googleの公式Android Studio / SDKと公式Gradleを用いること。以前の広告なしソースではSDK 35の公式公開APIスタブに対するJavaコンパイルの記録がありますが、今回追加したソースのAndroid API・広告SDKに対するコンパイル成功を示すものではありません。今回の変更に対するGradle/SDK全体を使ったAPK生成は未実施です。
-構成は互換性を固定した AGP 8.7.3 / Gradle 8.9 / JDK 17 / compileSdk・targetSdk 35。最新であるという主張ではありません。
-1. Android Studioでこのフォルダーを開く。SDK Platform 35、Build Tools 34.0.0、Gradle 8.9を公式配布元から準備。
+構成は互換性を固定した AGP 8.10.1 / Gradle 8.11.1 / JDK 17 / compileSdk・targetSdk 36。最新であるという主張ではありません。
+1. Android Studioでこのフォルダーを開く。SDK Platform 36、Build Tools 35.0.0、Gradle 8.11.1を公式配布元から準備。
 2. ローカルSDKの場所をAndroid Studioで指定（`local.properties` は共有しない）。
 3. Gradle 8.9がある環境で `gradle :app:assembleDebug :app:lintDebug` を実行。
 4. 出力予定: `app/build/outputs/apk/debug/app-debug.apk`。
-Gradle Wrapperのjarは同梱していません。必要なら公式Gradle 8.9で `gradle wrapper --gradle-version 8.9` を生成してください。
+Gradle Wrapperのjarは同梱していません。必要なら公式Gradle 8.9で `gradle wrapper --gradle-version 8.11.1` を生成してください。
 ストア公開、端末へのインストール、権限付与はこの成果物では実施していません。
 
 ## 実行済み検証
@@ -77,3 +77,8 @@ The explicit foreground usage-limiting service associates audio focus with the a
 - Official Android SDK 35, AGP 8.7.3 and Gradle 8.9: audio-gate Java tests (plus 29 budget and 74 ad-session assertions), debug build and lint completed.
 - Separate offline Android 15 fixture (H.264 video + generated AAC 523 Hz tone) with a standard `AUDIOFOCUS_GAIN` player. The user-enabled foreground service was started through the app; cap 4 minutes preserving earlier local fixture usage. At 00:11:27.816 the fixture opened, its video and sound played continuously; at 00:12:08.417 it received permanent focus loss without reopening. At 00:12:09.158 playback was false, music-active false, and position fixed at 2159 ms. The overlay belonged to `jp.jarvis.dopagakiguard` with SYSTEM_ALERT_WINDOW. Returning Home released the guard's audio focus at 00:12:50.061. No notification permission, real external video or phone was involved.
 - Deliberate noncompliant player test: after its permanent focus loss the platform applied a fade-to-zero (VolumeShaper) but subsequently faded it back in while playback continued. This establishes a real limitation, not proof of unconditional audio muting. The app does not globally change media volume or gain new notification/Accessibility privileges. Physical YouTube/PiP and iOS remain separately unverified.
+
+
+Release policy: existing Play production version 0.1.0 (1) targets API 36, and Google Play requires mobile app updates to target API 36. The 0.2.0 upload candidate therefore keeps API 36, built with the matching official AGP 8.10.1 / Gradle 8.11.1. The earlier API 35 signed artifact was never uploaded. See https://support.google.com/googleplay/android-developer/answer/11926878.
+
+Final API 36 build: official AGP 8.10.1 / Gradle 8.11.1, both debug and release lint 0 errors / 14 warnings, merged package jp.jarvis.dopagakiguard, version 0.2.0 (2), min 30, target 36, no new permissions. Upload-signed AAB SHA-256 9f25ad49f890e1f4ce691ec14b912209fe42ebe5eb2583a91931bf812bd3bcf5 (177643 bytes). Existing upload certificate verified. Release submission is a separate Play Console action.
